@@ -28,3 +28,10 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## PatientBrief architecture
+- All PatientBrief persistence is owned by `src/lib/storage.ts`; app screens only use the patient provider, so health records never reach server functions or Supabase. Generated, unused platform auth files remain untouched and must never be imported into PatientBrief.
+- Validate versioned text-only patient records before reading/writing; preserve unreadable or future-version data instead of silently replacing it.
+- Keep intake and summary at separate typed TanStack routes with shared shell/provider; browser reads and offline registration happen after hydration.
+- Generate the offline worker with VitePWA and register only through the preview-guarded wrapper; cache same-origin navigation network-first and exclude OAuth.
+- Keep brief formatting and plain-text sharing in browser-safe helpers; print styling uses compact spacing before type size and allows overflow pages rather than truncating health information.

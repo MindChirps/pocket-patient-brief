@@ -1,0 +1,66 @@
+import type { PatientData } from "./models";
+export const disclaimer = "Patient/family-provided summary. Please verify. Not medical advice.";
+export function formatDate(date: Date): string {
+  return `${String(date.getDate()).padStart(2, "0")}/${String(date.getMonth() + 1).padStart(2, "0")}/${date.getFullYear()}`;
+}
+export function briefText(data: PatientData, date: string, appUrl: string): string {
+  const p = data.profile;
+  const doctor = (id?: string) => data.careTeam.find((x) => x.id === id)?.name || "Not recorded";
+  const list = (values: string[], section: string) =>
+    `\n${section.toUpperCase()}\n${values.length ? values.join("\n") : "Not recorded"}`;
+  return [
+    "PATIENT BRIEF",
+    `${p.preferredName || "Name not recorded"} | ${p.ageRange || "Age not recorded"} | ${p.sex || "Sex not recorded"}`,
+    ...(p.abhaNumber ? [`ABHA: ${p.abhaNumber}`] : []),
+    `Updated: ${date}`,
+    list([data.visitGoal || "Not recorded"], "What I need from today's visit"),
+    list(
+      data.conditions
+        .filter((x) => x.name.trim() && x.status !== "resolved" && x.status !== "in remission")
+        .map(
+          (x) =>
+            `${x.name} (${x.status})${x.diagnosedYear ? ` — since ${x.diagnosedYear}` : ""}${x.notes ? `; ${x.notes}` : ""}`,
+        ),
+      "Active conditions",
+    ),
+    list(
+      data.medications
+        .filter((x) => x.brandName.trim())
+        .map(
+          (x) =>
+            `${x.brandName}${x.genericName ? ` (${x.genericName})` : ""} | ${x.dose || "Dose not recorded"} | ${x.frequency || "Frequency not recorded"} | ${doctor(x.prescriberId)} | ${x.type}`,
+        ),
+      "Current medicines",
+    ),
+    list(
+      data.allergies
+        .filter((x) => x.substance.trim())
+        .map((x) => `${x.substance}: ${x.reaction || "Reaction not recorded"} (${x.severity})`),
+      "Allergies",
+    ),
+    list(
+      data.procedures
+        .filter((x) => x.name.trim())
+        .map((x) => `${x.name}${x.year ? ` (${x.year})` : ""}${x.notes ? ` — ${x.notes}` : ""}`),
+      "Past surgeries/procedures",
+    ),
+    list(
+      data.careTeam
+        .filter((x) => x.name.trim())
+        .map(
+          (x) =>
+            `${x.name} — ${x.specialty || "Specialty not recorded"}${x.hospitalOrClinic ? `, ${x.hospitalOrClinic}` : ""}${x.phone ? `, ${x.phone}` : ""}`,
+        ),
+      "Care team",
+    ),
+    list(
+      [
+        p.emergencyContact.name
+          ? `${p.emergencyContact.name} (${p.emergencyContact.relation || "Relation not recorded"}) — ${p.emergencyContact.phone || "Phone not recorded"}`
+          : "Not recorded",
+      ],
+      "Emergency contact",
+    ),
+    `\n${disclaimer}\nMade with PatientBrief — ${appUrl}`,
+  ].join("\n");
+}
