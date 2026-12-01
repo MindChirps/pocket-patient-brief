@@ -21,7 +21,7 @@ function PickOrType({
   value: string;
   options: string[];
   onChange: (v: string) => void;
-  hint?: string;
+  hint?: string | undefined;
   placeholder: string;
 }) {
   const [typing, setTyping] = useState(() => value !== "" && !options.includes(value));

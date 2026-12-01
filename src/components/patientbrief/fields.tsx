@@ -13,7 +13,7 @@ export function Field({
   label: string;
   value: string;
   onChange: (value: string) => void;
-  hint?: string;
+  hint?: string | undefined;
   type?: string;
   placeholder?: string;
   children?: ReactNode;
