@@ -3,7 +3,7 @@ import { Pencil, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Field } from "./fields";
 import { usePatient } from "./provider";
-import { disclaimer } from "@/lib/brief";
+import { disclaimer, sentenceCase } from "@/lib/brief";
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="paper-section">
@@ -112,9 +112,9 @@ export function BriefDocument({ date, appUrl }: { date: string; appUrl: string }
                 {medicines.map((m) => (
                   <tr key={m.id}>
                     <td>
-                      <strong>{m.brandName}</strong>
+                      <strong>{sentenceCase(m.brandName)}</strong>
                       {m.genericName && (
-                        <div className="text-muted-foreground">({m.genericName})</div>
+                        <div className="text-muted-foreground">({sentenceCase(m.genericName)})</div>
                       )}
                     </td>
                     <td>{m.dose || "Not recorded"}</td>

@@ -28,7 +28,7 @@ export function briefText(data: PatientData, date: string, appUrl: string): stri
         .filter((x) => x.brandName.trim())
         .map(
           (x) =>
-            `${x.brandName}${x.genericName ? ` (${x.genericName})` : ""} | ${x.dose || "Dose not recorded"} | ${x.frequency || "Frequency not recorded"} | ${doctor(x.prescriberId)} | ${x.type}`,
+            `${sentenceCase(x.brandName)}${x.genericName ? ` (${sentenceCase(x.genericName)})` : ""} | ${x.dose || "Dose not recorded"} | ${x.frequency || "Frequency not recorded"} | ${doctor(x.prescriberId)} | ${x.type}`,
         ),
       "Current medicines",
     ),
@@ -63,4 +63,14 @@ export function briefText(data: PatientData, date: string, appUrl: string): stri
     ),
     `\n${disclaimer}\nMade with PatientBrief — ${appUrl}`,
   ].join("\n");
+}
+
+/** Sentence case for medicine names; letter+digit codes like D3 or B12 stay upper case. */
+export function sentenceCase(value: string): string {
+  const lower = value.trim().replace(/\s+/g, " ").toLowerCase();
+  const fixed = lower.replace(
+    /\b([a-z]{1,2})(\d+)\b/g,
+    (_, l: string, d: string) => l.toUpperCase() + d,
+  );
+  return fixed.charAt(0).toUpperCase() + fixed.slice(1);
 }
