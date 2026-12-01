@@ -1,0 +1,227 @@
+[
+  {
+    "id": "gen-001",
+    "text": "What is the main goal of treatment for me at this stage?",
+    "theme": "Treatment options",
+    "visitTypes": ["New diagnosis", "Second opinion", "Treatment change", "Test results"],
+    "whyAsk": "This helps you understand what the doctor hopes treatment will achieve.",
+    "reviewedBy": null,
+    "status": "draft"
+  },
+  {
+    "id": "gen-002",
+    "text": "What treatment choices do I have, and how do they differ?",
+    "theme": "Treatment options",
+    "visitTypes": ["New diagnosis", "Second opinion", "Treatment change"],
+    "whyAsk": "Knowing the choices helps you take part in the decision.",
+    "reviewedBy": null,
+    "status": "draft"
+  },
+  {
+    "id": "gen-003",
+    "text": "What are the possible benefits and risks of the treatment you are suggesting?",
+    "theme": "Treatment options",
+    "visitTypes": ["New diagnosis", "Second opinion", "Treatment change"],
+    "whyAsk": "This gives you a balanced picture before you make a decision.",
+    "reviewedBy": null,
+    "status": "draft"
+  },
+  {
+    "id": "gen-004",
+    "text": "What side effects should I watch for with this treatment?",
+    "theme": "Side effects",
+    "visitTypes": ["New diagnosis", "Treatment change", "Routine follow-up"],
+    "whyAsk": "Knowing what may happen can help you notice changes early.",
+    "reviewedBy": null,
+    "status": "draft"
+  },
+  {
+    "id": "gen-005",
+    "text": "Which symptoms mean I should seek urgent medical help?",
+    "theme": "Side effects",
+    "visitTypes": ["New diagnosis", "Treatment change", "Routine follow-up", "Test results"],
+    "whyAsk": "Clear warning signs help you know when waiting is not safe.",
+    "reviewedBy": null,
+    "status": "draft"
+  },
+  {
+    "id": "gen-006",
+    "text": "How might this treatment affect my daily life?",
+    "theme": "Quality of life",
+    "visitTypes": ["New diagnosis", "Second opinion", "Treatment change"],
+    "whyAsk": "This helps you prepare for changes to routine, rest and independence.",
+    "reviewedBy": null,
+    "status": "draft"
+  },
+  {
+    "id": "gen-007",
+    "text": "What can I do to stay as comfortable and independent as possible?",
+    "theme": "Quality of life",
+    "visitTypes": ["Treatment change", "Routine follow-up", "Test results"],
+    "whyAsk": "The care team may know practical support that fits your needs.",
+    "reviewedBy": null,
+    "status": "draft"
+  },
+  {
+    "id": "gen-008",
+    "text": "What is the likely total cost of the treatment plan?",
+    "theme": "Cost & insurance",
+    "visitTypes": ["New diagnosis", "Second opinion", "Treatment change"],
+    "whyAsk": "An estimate helps your family plan for hospital and medicine costs.",
+    "reviewedBy": null,
+    "status": "draft"
+  },
+  {
+    "id": "gen-009",
+    "text": "Which costs may not be covered by my insurance?",
+    "theme": "Cost & insurance",
+    "visitTypes": ["New diagnosis", "Second opinion", "Treatment change"],
+    "whyAsk": "This can reduce unexpected expenses during treatment.",
+    "reviewedBy": null,
+    "status": "draft"
+  },
+  {
+    "id": "gen-010",
+    "text": "Can your insurance desk check what documents my claim will need?",
+    "theme": "Cost & insurance",
+    "visitTypes": ["New diagnosis", "Treatment change", "Routine follow-up"],
+    "whyAsk": "Preparing documents early may prevent delays with a claim.",
+    "reviewedBy": null,
+    "status": "draft"
+  },
+  {
+    "id": "gen-011",
+    "text": "Can this treatment be covered under PM-JAY or Ayushman Bharat?",
+    "theme": "Government schemes",
+    "visitTypes": ["New diagnosis", "Second opinion", "Treatment change"],
+    "whyAsk": "Eligible families may be able to use government health coverage.",
+    "reviewedBy": null,
+    "status": "draft"
+  },
+  {
+    "id": "gen-012",
+    "text": "Is this hospital empanelled for the government scheme I use?",
+    "theme": "Government schemes",
+    "visitTypes": ["New diagnosis", "Second opinion", "Treatment change"],
+    "whyAsk": "Coverage can depend on whether the hospital is part of the scheme.",
+    "reviewedBy": null,
+    "status": "draft"
+  },
+  {
+    "id": "gen-013",
+    "text": "Can a hospital social worker help us apply for financial assistance?",
+    "theme": "Government schemes",
+    "visitTypes": ["New diagnosis", "Treatment change", "Routine follow-up"],
+    "whyAsk": "A social worker may know about schemes and charitable support.",
+    "reviewedBy": null,
+    "status": "draft"
+  },
+  {
+    "id": "gen-014",
+    "text": "Is there a clinical trial that may be suitable for me?",
+    "theme": "Clinical trials",
+    "visitTypes": ["New diagnosis", "Second opinion", "Treatment change"],
+    "whyAsk": "A trial may be an option worth discussing for some patients.",
+    "reviewedBy": null,
+    "status": "draft"
+  },
+  {
+    "id": "gen-015",
+    "text": "What costs and extra visits would a clinical trial involve?",
+    "theme": "Clinical trials",
+    "visitTypes": ["Second opinion", "Treatment change"],
+    "whyAsk": "This helps you judge whether taking part is practical for your family.",
+    "reviewedBy": null,
+    "status": "draft"
+  },
+  {
+    "id": "gen-016",
+    "text": "Would you recommend getting a second opinion at another hospital?",
+    "theme": "Second opinion",
+    "visitTypes": ["New diagnosis", "Second opinion", "Treatment change", "Test results"],
+    "whyAsk": "A respectful second opinion can help you feel confident about the plan.",
+    "reviewedBy": null,
+    "status": "draft"
+  },
+  {
+    "id": "gen-017",
+    "text": "Which reports and scans should I take for a second opinion?",
+    "theme": "Second opinion",
+    "visitTypes": ["New diagnosis", "Second opinion", "Test results"],
+    "whyAsk": "Complete records help another doctor review your case properly.",
+    "reviewedBy": null,
+    "status": "draft"
+  },
+  {
+    "id": "gen-018",
+    "text": "Should any of my current medicines be stopped or changed?",
+    "theme": "Medicine changes",
+    "visitTypes": ["New diagnosis", "Treatment change", "Routine follow-up", "Test results"],
+    "whyAsk": "This gives you a clear medicine plan to confirm before leaving.",
+    "reviewedBy": null,
+    "status": "draft"
+  },
+  {
+    "id": "gen-019",
+    "text": "What should I expect in the coming weeks or months?",
+    "theme": "Prognosis",
+    "visitTypes": ["New diagnosis", "Second opinion", "Test results"],
+    "whyAsk": "A realistic picture of what may happen can help you prepare.",
+    "reviewedBy": null,
+    "status": "draft"
+  },
+  {
+    "id": "gen-020",
+    "text": "What changes at home would make care easier for me and my family?",
+    "theme": "Daily living & caregiving",
+    "visitTypes": ["New diagnosis", "Treatment change", "Routine follow-up"],
+    "whyAsk": "Small preparations may make everyday care safer and less stressful.",
+    "reviewedBy": null,
+    "status": "draft"
+  },
+  {
+    "id": "gen-021",
+    "text": "Are there any limits on food, work, travel or physical activity?",
+    "theme": "Daily living & caregiving",
+    "visitTypes": ["New diagnosis", "Treatment change", "Routine follow-up", "Test results"],
+    "whyAsk": "Clear guidance helps you plan everyday activities safely.",
+    "reviewedBy": null,
+    "status": "draft"
+  },
+  {
+    "id": "gen-022",
+    "text": "Can you explain what my test results mean in simple words?",
+    "theme": "Tests & results",
+    "visitTypes": ["New diagnosis", "Second opinion", "Test results"],
+    "whyAsk": "Understanding the results makes it easier to discuss the next step.",
+    "reviewedBy": null,
+    "status": "draft"
+  },
+  {
+    "id": "gen-023",
+    "text": "What happens next if this test result changes the current plan?",
+    "theme": "Tests & results",
+    "visitTypes": ["Second opinion", "Treatment change", "Test results"],
+    "whyAsk": "This helps you leave with a clear idea of the next decision.",
+    "reviewedBy": null,
+    "status": "draft"
+  },
+  {
+    "id": "gen-024",
+    "text": "When should I come back, and what should be done before then?",
+    "theme": "Follow-up",
+    "visitTypes": ["New diagnosis", "Treatment change", "Routine follow-up", "Test results"],
+    "whyAsk": "A written next step helps you keep track of follow-up care.",
+    "reviewedBy": null,
+    "status": "draft"
+  },
+  {
+    "id": "gen-025",
+    "text": "Whom should my family contact if we have a question after this visit?",
+    "theme": "Follow-up",
+    "visitTypes": ["New diagnosis", "Second opinion", "Treatment change", "Routine follow-up", "Test results"],
+    "whyAsk": "Knowing the right contact can save time when you need help.",
+    "reviewedBy": null,
+    "status": "draft"
+  }
+]

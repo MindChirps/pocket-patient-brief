@@ -12,3 +12,12 @@
 - [x] My Data: backup download, validated import with preview + confirm, double-confirm delete, about/disclaimer, GitHub placeholder link
 - [x] Home backup banner enabled
 - [x] Point the question-library link at the real repository (github.com/MindChirps/pocket-patient-brief)
+
+## Step 3
+- [ ] Add general and MIBC draft question libraries plus contributor guide
+- [ ] Build three-step Coach setup and deterministic 10–12 question selection
+- [ ] Build grouped, editable question list with star/delete/reorder and sharing
+- [ ] Build full-screen visit mode with answers, uncovered toggle and swipe
+- [ ] Build saved visit summary, follow-up section and family sharing
+- [ ] Enable Home visit preparation and visit history
+- [ ] Test selection rules and verify the full visit flow on desktop and mobile

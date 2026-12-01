@@ -1,0 +1,227 @@
+[
+  {
+    "id": "mibc-001",
+    "text": "Has muscle-invasive bladder cancer been confirmed by the pathology report?",
+    "theme": "Tests & results",
+    "visitTypes": ["New diagnosis", "Second opinion", "Test results"],
+    "whyAsk": "The pathology findings guide which treatments are appropriate to discuss.",
+    "reviewedBy": null,
+    "status": "draft"
+  },
+  {
+    "id": "mibc-002",
+    "text": "What is the stage and grade of the bladder cancer?",
+    "theme": "Tests & results",
+    "visitTypes": ["New diagnosis", "Second opinion", "Test results"],
+    "whyAsk": "Stage and grade help explain how extensive the cancer is.",
+    "reviewedBy": null,
+    "status": "draft"
+  },
+  {
+    "id": "mibc-003",
+    "text": "Do I need scans of my chest, abdomen or pelvis before deciding treatment?",
+    "theme": "Tests & results",
+    "visitTypes": ["New diagnosis", "Second opinion", "Test results"],
+    "whyAsk": "These scans may help the team check whether cancer has spread.",
+    "reviewedBy": null,
+    "status": "draft"
+  },
+  {
+    "id": "mibc-004",
+    "text": "Does my TURBT report give enough information to plan treatment?",
+    "theme": "Tests & results",
+    "visitTypes": ["New diagnosis", "Second opinion", "Test results"],
+    "whyAsk": "The report from bladder tumour removal can affect the next decision.",
+    "reviewedBy": null,
+    "status": "draft"
+  },
+  {
+    "id": "mibc-005",
+    "text": "What are the possible benefits and risks of removing the bladder?",
+    "theme": "Treatment options",
+    "visitTypes": ["New diagnosis", "Second opinion", "Treatment change"],
+    "whyAsk": "This helps you weigh bladder removal against other treatment choices.",
+    "reviewedBy": null,
+    "status": "draft"
+  },
+  {
+    "id": "mibc-006",
+    "text": "Am I suitable for treatment that preserves my bladder?",
+    "theme": "Treatment options",
+    "visitTypes": ["New diagnosis", "Second opinion", "Treatment change"],
+    "whyAsk": "Bladder-preserving treatment may be an option for some patients.",
+    "reviewedBy": null,
+    "status": "draft"
+  },
+  {
+    "id": "mibc-007",
+    "text": "How do bladder removal and bladder-preserving treatment compare for me?",
+    "theme": "Treatment options",
+    "visitTypes": ["New diagnosis", "Second opinion", "Treatment change"],
+    "whyAsk": "A direct comparison can make the treatment decision clearer.",
+    "reviewedBy": null,
+    "status": "draft"
+  },
+  {
+    "id": "mibc-008",
+    "text": "If my bladder is removed, what urinary diversion choices would I have?",
+    "theme": "Treatment options",
+    "visitTypes": ["New diagnosis", "Second opinion", "Treatment change"],
+    "whyAsk": "Different ways of passing urine have different daily care needs.",
+    "reviewedBy": null,
+    "status": "draft"
+  },
+  {
+    "id": "mibc-009",
+    "text": "How could treatment affect my ability to work and care for myself?",
+    "theme": "Quality of life",
+    "visitTypes": ["New diagnosis", "Second opinion", "Treatment change"],
+    "whyAsk": "This helps your family prepare for recovery and daily support.",
+    "reviewedBy": null,
+    "status": "draft"
+  },
+  {
+    "id": "mibc-010",
+    "text": "How might treatment affect sexual function or intimacy?",
+    "theme": "Quality of life",
+    "visitTypes": ["New diagnosis", "Second opinion", "Treatment change", "Routine follow-up"],
+    "whyAsk": "This is a common concern that you are entitled to discuss privately.",
+    "reviewedBy": null,
+    "status": "draft"
+  },
+  {
+    "id": "mibc-011",
+    "text": "Would chemotherapy before surgery be useful in my case?",
+    "theme": "Treatment options",
+    "visitTypes": ["New diagnosis", "Second opinion", "Treatment change"],
+    "whyAsk": "Chemotherapy before surgery may be considered for muscle-invasive disease.",
+    "reviewedBy": null,
+    "status": "draft"
+  },
+  {
+    "id": "mibc-012",
+    "text": "Do my kidney function or other health conditions limit chemotherapy choices?",
+    "theme": "Treatment options",
+    "visitTypes": ["New diagnosis", "Second opinion", "Treatment change"],
+    "whyAsk": "Your overall health can affect which chemotherapy plan is suitable.",
+    "reviewedBy": null,
+    "status": "draft"
+  },
+  {
+    "id": "mibc-013",
+    "text": "Are there any newer proven treatments that I should know about?",
+    "theme": "Treatment options",
+    "visitTypes": ["New diagnosis", "Second opinion", "Treatment change", "Test results"],
+    "whyAsk": "This lets the doctor explain which newer options apply to your situation.",
+    "reviewedBy": null,
+    "status": "draft"
+  },
+  {
+    "id": "mibc-014",
+    "text": "How soon should treatment begin, and what delays should I avoid?",
+    "theme": "Treatment options",
+    "visitTypes": ["New diagnosis", "Second opinion", "Treatment change", "Test results"],
+    "whyAsk": "A clear timeline helps you arrange records, finances and family support.",
+    "reviewedBy": null,
+    "status": "draft"
+  },
+  {
+    "id": "mibc-015",
+    "text": "Can my case be discussed by a tumour board with urology, oncology and radiology?",
+    "theme": "Treatment options",
+    "visitTypes": ["New diagnosis", "Second opinion", "Treatment change", "Test results"],
+    "whyAsk": "A team review can bring several specialist views into one plan.",
+    "reviewedBy": null,
+    "status": "draft"
+  },
+  {
+    "id": "mibc-016",
+    "text": "Can I seek a uro-oncology second opinion at another hospital before deciding?",
+    "theme": "Second opinion",
+    "visitTypes": ["New diagnosis", "Second opinion", "Treatment change", "Test results"],
+    "whyAsk": "Another specialist may confirm the plan or offer a different perspective.",
+    "reviewedBy": null,
+    "status": "draft"
+  },
+  {
+    "id": "mibc-017",
+    "text": "Can my pathology slides be reviewed again at another hospital?",
+    "theme": "Second opinion",
+    "visitTypes": ["New diagnosis", "Second opinion", "Test results"],
+    "whyAsk": "A second pathology review may help confirm the diagnosis and stage.",
+    "reviewedBy": null,
+    "status": "draft"
+  },
+  {
+    "id": "mibc-018",
+    "text": "What side effects should I expect from the bladder cancer treatment you suggest?",
+    "theme": "Side effects",
+    "visitTypes": ["New diagnosis", "Treatment change", "Routine follow-up"],
+    "whyAsk": "This helps you recognise and prepare for treatment-related changes.",
+    "reviewedBy": null,
+    "status": "draft"
+  },
+  {
+    "id": "mibc-019",
+    "text": "What is the likely cost of surgery, chemotherapy and follow-up care?",
+    "theme": "Cost & insurance",
+    "visitTypes": ["New diagnosis", "Second opinion", "Treatment change"],
+    "whyAsk": "A broad estimate helps your family plan for the full course of care.",
+    "reviewedBy": null,
+    "status": "draft"
+  },
+  {
+    "id": "mibc-020",
+    "text": "Are bladder cancer surgery or chemotherapy packages available under PM-JAY here?",
+    "theme": "Government schemes",
+    "visitTypes": ["New diagnosis", "Second opinion", "Treatment change"],
+    "whyAsk": "The hospital scheme desk can explain available packages and eligibility.",
+    "reviewedBy": null,
+    "status": "draft"
+  },
+  {
+    "id": "mibc-021",
+    "text": "Are there clinical trials for muscle-invasive bladder cancer that I could consider?",
+    "theme": "Clinical trials",
+    "visitTypes": ["New diagnosis", "Second opinion", "Treatment change"],
+    "whyAsk": "The team can explain whether any suitable research study is available.",
+    "reviewedBy": null,
+    "status": "draft"
+  },
+  {
+    "id": "mibc-022",
+    "text": "What help will I need at home after surgery or during chemotherapy?",
+    "theme": "Daily living & caregiving",
+    "visitTypes": ["New diagnosis", "Treatment change", "Routine follow-up"],
+    "whyAsk": "Planning family support early can make recovery less difficult.",
+    "reviewedBy": null,
+    "status": "draft"
+  },
+  {
+    "id": "mibc-023",
+    "text": "Can a stoma nurse teach me and my caregiver how to manage daily care?",
+    "theme": "Daily living & caregiving",
+    "visitTypes": ["New diagnosis", "Treatment change", "Routine follow-up"],
+    "whyAsk": "Practical teaching can help you feel more confident about stoma care.",
+    "reviewedBy": null,
+    "status": "draft"
+  },
+  {
+    "id": "mibc-024",
+    "text": "What follow-up tests will I need after treatment, and how often?",
+    "theme": "Follow-up",
+    "visitTypes": ["Treatment change", "Routine follow-up", "Test results"],
+    "whyAsk": "A follow-up schedule helps you keep track of tests and appointments.",
+    "reviewedBy": null,
+    "status": "draft"
+  },
+  {
+    "id": "mibc-025",
+    "text": "Which symptoms after treatment should prompt me to contact the cancer team?",
+    "theme": "Side effects",
+    "visitTypes": ["Treatment change", "Routine follow-up", "Test results"],
+    "whyAsk": "Knowing whom to contact about new symptoms can prevent unsafe delays.",
+    "reviewedBy": null,
+    "status": "draft"
+  }
+]
