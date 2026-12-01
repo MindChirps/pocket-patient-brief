@@ -45,3 +45,9 @@ export function getProfile(): PatientData["profile"] {
 export function setProfile(profile: PatientData["profile"]): boolean {
   return setData({ ...getData(), profile });
 }
+/** Replaces all records (import/delete). Clears a previous read failure because the user chose to overwrite. */
+export function replaceData(data: PatientData): boolean {
+  if (typeof window === "undefined") return false;
+  readFailed = false;
+  return setData(data);
+}

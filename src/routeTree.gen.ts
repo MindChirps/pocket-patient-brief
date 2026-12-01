@@ -12,6 +12,8 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as BriefRouteImport } from './routes/brief'
 import { Route as IntakeRouteImport } from './routes/intake'
+import { Route as MedicinesRouteImport } from './routes/medicines'
+import { Route as MyDataRouteImport } from './routes/my-data'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -28,35 +30,53 @@ const IntakeRoute = IntakeRouteImport.update({
   path: '/intake',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MedicinesRoute = MedicinesRouteImport.update({
+  id: '/medicines',
+  path: '/medicines',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MyDataRoute = MyDataRouteImport.update({
+  id: '/my-data',
+  path: '/my-data',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/brief': typeof BriefRoute
   '/intake': typeof IntakeRoute
+  '/medicines': typeof MedicinesRoute
+  '/my-data': typeof MyDataRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/brief': typeof BriefRoute
   '/intake': typeof IntakeRoute
+  '/medicines': typeof MedicinesRoute
+  '/my-data': typeof MyDataRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/brief': typeof BriefRoute
   '/intake': typeof IntakeRoute
+  '/medicines': typeof MedicinesRoute
+  '/my-data': typeof MyDataRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/brief' | '/intake'
+  fullPaths: '/' | '/brief' | '/intake' | '/medicines' | '/my-data'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/brief' | '/intake'
-  id: '__root__' | '/' | '/brief' | '/intake'
+  to: '/' | '/brief' | '/intake' | '/medicines' | '/my-data'
+  id: '__root__' | '/' | '/brief' | '/intake' | '/medicines' | '/my-data'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   BriefRoute: typeof BriefRoute
   IntakeRoute: typeof IntakeRoute
+  MedicinesRoute: typeof MedicinesRoute
+  MyDataRoute: typeof MyDataRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -82,6 +102,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IntakeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/medicines': {
+      id: '/medicines'
+      path: '/medicines'
+      fullPath: '/medicines'
+      preLoaderRoute: typeof MedicinesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/my-data': {
+      id: '/my-data'
+      path: '/my-data'
+      fullPath: '/my-data'
+      preLoaderRoute: typeof MyDataRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -89,6 +123,8 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   BriefRoute: BriefRoute,
   IntakeRoute: IntakeRoute,
+  MedicinesRoute: MedicinesRoute,
+  MyDataRoute: MyDataRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

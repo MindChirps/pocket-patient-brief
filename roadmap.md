@@ -6,3 +6,9 @@
 - [x] Installable icons, manifest and guarded offline-shell configuration
 - [x] Verify desktop/mobile flows, reload persistence and tests
 - [x] Verify generated production worker and real offline opening — worker has no broken addresses, registers on the published site, and brief/home both open with the network cut; preview hosts correctly never register it.
+
+## Step 2 (done)
+- [x] Pharmacist list grouped by prescriber, duplicate-generic note only, print + share
+- [x] My Data: backup download, validated import with preview + confirm, double-confirm delete, about/disclaimer, GitHub placeholder link
+- [x] Home backup banner enabled
+- [ ] Replace placeholder GitHub URL in src/routes/my-data.tsx when the repository exists

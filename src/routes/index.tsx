@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { usePatient } from "@/components/patientbrief/provider";
+import { useDownloadBackup } from "@/components/patientbrief/backup";
 import { DocumentArt } from "@/components/patientbrief/brand";
 import { completion, needsBackup } from "@/lib/models";
 
@@ -42,12 +43,13 @@ type InstallEvent = Event & {
 };
 function HomePage() {
   const { data, update } = usePatient();
+  const downloadBackup = useDownloadBackup();
+  // Children render only after the provider is ready (client-side), so Date.now() is safe here.
+  const backup = needsBackup(data, Date.now());
   const percent = completion(data);
-  const [backup, setBackup] = useState(false);
   const [iosTip, setIosTip] = useState(false);
   const [install, setInstall] = useState<InstallEvent | null>(null);
   useEffect(() => {
-    setBackup(needsBackup(data, Date.now()));
     const ios =
       /iPad|iPhone|iPod/.test(navigator.userAgent) ||
       (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
@@ -160,12 +162,12 @@ function HomePage() {
               Your data lives only on this phone — download a backup
             </p>
             <p className="text-sm text-muted-foreground mt-1">
-              Backup downloads are coming soon. For now, print or share your brief to keep a copy.
+              Save a backup file to email or Google Drive so you never lose it.
             </p>
           </div>
-          <Button variant="outline" disabled size="sm">
+          <Button variant="outline" size="sm" onClick={downloadBackup}>
             <Download />
-            Backup<span className="sr-only">Coming soon</span>
+            Download backup
           </Button>
         </aside>
       )}

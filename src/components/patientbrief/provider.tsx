@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { emptyData, type PatientData } from "@/lib/models";
-import { getData, setData, storageReadFailed } from "@/lib/storage";
+import { getData, replaceData, setData, storageReadFailed } from "@/lib/storage";
 import { registerOffline } from "@/lib/pwa";
 
 type PatientContext = {
@@ -8,6 +8,7 @@ type PatientContext = {
   ready: boolean;
   saved: boolean;
   update: (change: (current: PatientData) => PatientData) => boolean;
+  replace: (next: PatientData) => boolean;
 };
 const Context = createContext<PatientContext | null>(null);
 export function PatientProvider({ children }: { children: ReactNode }) {
@@ -31,7 +32,16 @@ export function PatientProvider({ children }: { children: ReactNode }) {
     setSaved(success);
     return success;
   }
-  return <Context.Provider value={{ data, ready, saved, update }}>{children}</Context.Provider>;
+  function replace(next: PatientData) {
+    current.current = next;
+    setState(next);
+    const success = replaceData(next);
+    setSaved(success);
+    return success;
+  }
+  return (
+    <Context.Provider value={{ data, ready, saved, update, replace }}>{children}</Context.Provider>
+  );
 }
 export function usePatient() {
   const context = useContext(Context);

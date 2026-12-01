@@ -36,3 +36,5 @@ use the editor.
 - Generate the offline worker with VitePWA and register only through the preview-guarded wrapper; cache same-origin navigation network-first and exclude OAuth.
 - Keep brief formatting and plain-text sharing in browser-safe helpers; print styling uses compact spacing before type size and allows overflow pages rather than truncating health information.
 - Brief PDFs are generated client-side with jsPDF + html2canvas-pro (dynamic import; html2canvas cannot parse oklch) from the .patient-paper element and shared as files; no patient data in URLs or servers (privacy promise).
+- Imports and delete-all go through the provider's `replace` (storage `replaceData`), which clears a prior read failure because the user explicitly chose to overwrite.
+- Pharmacist list does duplicate-generic detection only (`src/lib/pharmacist.ts`); never add drug-interaction checking (product principle).

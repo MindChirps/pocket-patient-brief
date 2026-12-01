@@ -1,5 +1,5 @@
 import { Link, useLocation } from "@tanstack/react-router";
-import { Home, FileText, LockKeyhole, ShieldCheck, AlertTriangle } from "lucide-react";
+import { Home, FileText, Database, ShieldCheck, AlertTriangle } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Toaster } from "@/components/ui/sonner";
@@ -28,7 +28,9 @@ export function AppShell({ children }: { children: ReactNode }) {
               asChild
               variant="ghost"
               className="nav-link"
-              data-active={pathname === "/brief" || pathname === "/intake"}
+              data-active={
+                pathname === "/brief" || pathname === "/intake" || pathname === "/medicines"
+              }
             >
               <Link to="/brief">
                 <FileText className="size-4" />
@@ -36,13 +38,15 @@ export function AppShell({ children }: { children: ReactNode }) {
               </Link>
             </Button>
             <Button
+              asChild
               variant="ghost"
-              disabled
               className="nav-link"
-              title="My Data — coming in Step 2"
+              data-active={pathname === "/my-data"}
             >
-              <LockKeyhole className="size-4" />
-              My Data<span className="sr-only">Coming soon</span>
+              <Link to="/my-data">
+                <Database className="size-4" />
+                My Data
+              </Link>
             </Button>
           </nav>
           <span className="desktop-privacy flex items-center gap-2 text-sm text-muted-foreground">
