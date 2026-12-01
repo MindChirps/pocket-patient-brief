@@ -11,4 +11,4 @@
 - [x] Pharmacist list grouped by prescriber, duplicate-generic note only, print + share
 - [x] My Data: backup download, validated import with preview + confirm, double-confirm delete, about/disclaimer, GitHub placeholder link
 - [x] Home backup banner enabled
-- [ ] Replace placeholder GitHub URL in src/routes/my-data.tsx when the repository exists
+- [x] Point the question-library link at the real repository (github.com/MindChirps/pocket-patient-brief)

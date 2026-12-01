@@ -28,8 +28,7 @@ import { emptyData } from "@/lib/models";
 import { parseBackup, type BackupCounts } from "@/lib/backup";
 import type { PatientData } from "@/lib/models";
 
-// Placeholder until the open-source repository is published.
-const QUESTION_LIBRARY_URL = "https://github.com/patientbrief/patientbrief";
+const QUESTION_LIBRARY_URL = "https://github.com/MindChirps/pocket-patient-brief";
 
 export const Route = createFileRoute("/my-data")({
   head: () => ({
