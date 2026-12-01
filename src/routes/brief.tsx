@@ -1,12 +1,23 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { ArrowLeft, Pencil, Printer, Share2, ShieldCheck, FileText } from "lucide-react";
+import {
+  ArrowLeft,
+  Download,
+  Loader2,
+  MessageSquareText,
+  Pencil,
+  Printer,
+  Share2,
+  ShieldCheck,
+  FileText,
+} from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { BriefDocument } from "@/components/patientbrief/brief-document";
 import { usePatient } from "@/components/patientbrief/provider";
 import { briefText, formatDate } from "@/lib/brief";
 import { completion } from "@/lib/models";
+import { canShareFile, downloadFile, makeBriefPdf, pdfFileName } from "@/lib/brief-pdf";
 export const Route = createFileRoute("/brief")({
   head: () => ({
     meta: [
@@ -33,12 +44,14 @@ function BriefPage() {
   const [date, setDate] = useState("");
   const [appUrl, setAppUrl] = useState("");
   const [copyText, setCopyText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [fallbackPdf, setFallbackPdf] = useState<File | null>(null);
   const percent = completion(data);
   useEffect(() => {
     setDate(formatDate(new Date()));
     setAppUrl(window.location.origin);
   }, []);
-  async function share() {
+  async function shareText() {
     const text = briefText(data, formatDate(new Date()), window.location.origin);
     if (navigator.share) {
       try {
@@ -54,6 +67,30 @@ function BriefPage() {
     } catch {
       setCopyText(text);
       toast("Copy the text below to share your brief.");
+    }
+  }
+  async function share() {
+    const paper = document.querySelector<HTMLElement>(".patient-paper");
+    if (!paper || busy) return;
+    setBusy(true);
+    try {
+      const file = await makeBriefPdf(paper, pdfFileName(data.profile.preferredName, new Date()));
+      if (canShareFile(file)) {
+        try {
+          await navigator.share({ files: [file], title: "Patient Brief" });
+        } catch (error) {
+          if (!(error instanceof Error && error.name === "AbortError")) setFallbackPdf(file);
+        }
+      } else {
+        setFallbackPdf(file);
+      }
+    } catch (error) {
+      console.error("PDF generation failed", error);
+      toast.error("Could not make the PDF. You can share as text instead.");
+      setFallbackPdf(null);
+      await shareText();
+    } finally {
+      setBusy(false);
     }
   }
   return (
@@ -94,11 +131,33 @@ function BriefPage() {
               <Printer />
               Print / Save as PDF
             </Button>
-            <Button variant="outline" onClick={() => void share()}>
-              <Share2 />
-              Share on WhatsApp or any app
+            <Button variant="outline" onClick={() => void share()} disabled={busy}>
+              {busy ? <Loader2 className="animate-spin" /> : <Share2 />}
+              {busy ? "Preparing PDF…" : "Share on WhatsApp or any app"}
             </Button>
           </div>
+          {fallbackPdf && (
+            <div
+              role="region"
+              aria-label="Other ways to share"
+              className="no-print mb-7 rounded-lg border border-border bg-card p-5"
+            >
+              <p className="mb-4">This device can't share the PDF directly. Choose another way:</p>
+              <div className="flex flex-wrap gap-3">
+                <Button onClick={() => downloadFile(fallbackPdf)}>
+                  <Download />
+                  Download PDF
+                </Button>
+                <Button variant="outline" onClick={() => void shareText()}>
+                  <MessageSquareText />
+                  Share as text
+                </Button>
+                <Button variant="ghost" onClick={() => setFallbackPdf(null)}>
+                  Close
+                </Button>
+              </div>
+            </div>
+          )}
           <BriefDocument date={date} appUrl={appUrl} />
           <p className="no-print text-sm text-muted-foreground mt-5 text-center">
             Print or save a copy before your appointment. Longer records may need more than one
