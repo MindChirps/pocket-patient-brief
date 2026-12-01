@@ -41,7 +41,10 @@ export function briefText(data: PatientData, date: string, appUrl: string): stri
     list(
       data.procedures
         .filter((x) => x.name.trim())
-        .map((x) => `${x.name}${x.year ? ` (${x.year})` : ""}${x.notes ? ` — ${x.notes}` : ""}`),
+        .map(
+          (x) =>
+            `${titleCase(x.name)}${x.year ? ` (${x.year})` : ""}${x.notes ? ` — ${x.notes}` : ""}`,
+        ),
       "Past surgeries/procedures",
     ),
     list(
@@ -73,4 +76,11 @@ export function sentenceCase(value: string): string {
     (_, l: string, d: string) => l.toUpperCase() + d,
   );
   return fixed.charAt(0).toUpperCase() + fixed.slice(1);
+}
+
+/** Capitalises every word; a single all-caps word (an abbreviation like CABG) is kept. */
+export function titleCase(value: string): string {
+  const words = value.trim().replace(/\s+/g, " ").split(" ");
+  if (words.length === 1 && /^[A-Z0-9]{2,6}$/.test(words[0] ?? "")) return words[0] ?? "";
+  return words.map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(" ");
 }

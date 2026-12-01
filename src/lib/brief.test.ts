@@ -9,3 +9,12 @@ describe("sentenceCase", () => {
     expect(sentenceCase("telmisartan 40mg")).toBe("Telmisartan 40mg");
   });
 });
+
+import { titleCase } from "./brief";
+describe("titleCase", () => {
+  it("capitalises every word of surgery names", () => {
+    expect(titleCase("cATARACT LEFT EYE")).toBe("Cataract Left Eye");
+    expect(titleCase("Cataract Rigjht eyE")).toBe("Cataract Rigjht Eye");
+    expect(titleCase("CABG")).toBe("CABG");
+  });
+});

@@ -3,7 +3,7 @@ import { Pencil, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Field } from "./fields";
 import { usePatient } from "./provider";
-import { disclaimer, sentenceCase } from "@/lib/brief";
+import { disclaimer, sentenceCase, titleCase } from "@/lib/brief";
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="paper-section">
@@ -155,7 +155,7 @@ export function BriefDocument({ date, appUrl }: { date: string; appUrl: string }
             <ul className="space-y-1">
               {procedures.map((p) => (
                 <li key={p.id}>
-                  <strong>{p.name}</strong>
+                  <strong>{titleCase(p.name)}</strong>
                   {p.year && ` · ${p.year}`}
                   {p.notes && <span> — {p.notes}</span>}
                 </li>
