@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowRight, Check, Plus, Trash2, ShieldCheck, FileText } fro
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Field } from "@/components/patientbrief/fields";
+import { MedicineSchedule } from "@/components/patientbrief/medicine-schedule";
 import { usePatient } from "@/components/patientbrief/provider";
 import {
   sectionNames,
@@ -411,18 +412,10 @@ function IntakePage() {
                       placeholder="e.g. Telmisartan 40mg"
                       hint="Ask your chemist if unsure"
                     />
-                    <Field
-                      label="Dose"
-                      value={m.dose}
-                      onChange={(dose) => edit("medications", m.id, { dose })}
-                      placeholder="e.g. 1 tablet"
-                      hint="Copy the prescribed dose. We do not suggest doses."
-                    />
-                    <Field
-                      label="Frequency"
-                      value={m.frequency}
-                      onChange={(frequency) => edit("medications", m.id, { frequency })}
-                      placeholder="e.g. Once daily, after breakfast"
+                    <MedicineSchedule
+                      dose={m.dose}
+                      frequency={m.frequency}
+                      onChange={(patch) => edit("medications", m.id, patch)}
                     />
                     <Field
                       label="Medicine type"
