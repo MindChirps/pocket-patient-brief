@@ -114,12 +114,19 @@ export function orderedQuestions(questions: VisitQuestion[]): VisitQuestion[] {
 }
 
 /** Reorder using the visible starred-first order while retaining the saved array's stable order. */
+export function libraryQuestion(id: string): LibraryQuestion | undefined {
+  return [...generalQuestions, ...conditionLibraries.flatMap((library) => library.questions)].find(
+    (question) => question.id === id,
+  );
+}
+
 export function moveQuestion(
   questions: VisitQuestion[],
   id: string,
   direction: -1 | 1,
+  visibleOrder = orderedQuestions(questions),
 ): VisitQuestion[] {
-  const visible = orderedQuestions(questions);
+  const visible = visibleOrder;
   const visibleIndex = visible.findIndex((question) => question.id === id);
   const target = visible[visibleIndex + direction];
   if (visibleIndex < 0 || !target) return questions;

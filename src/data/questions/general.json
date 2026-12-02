@@ -219,7 +219,13 @@
     "id": "gen-025",
     "text": "Whom should my family contact if we have a question after this visit?",
     "theme": "Follow-up",
-    "visitTypes": ["New diagnosis", "Second opinion", "Treatment change", "Routine follow-up", "Test results"],
+    "visitTypes": [
+      "New diagnosis",
+      "Second opinion",
+      "Treatment change",
+      "Routine follow-up",
+      "Test results"
+    ],
     "whyAsk": "Knowing the right contact can save time when you need help.",
     "reviewedBy": null,
     "status": "draft"

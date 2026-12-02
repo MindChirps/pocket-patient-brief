@@ -15,6 +15,7 @@ import { usePatient } from "@/components/patientbrief/provider";
 import { useDownloadBackup } from "@/components/patientbrief/backup";
 import { DocumentArt } from "@/components/patientbrief/brand";
 import { completion, needsBackup } from "@/lib/models";
+import { visitDate, visitDoctor } from "@/lib/visits";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -120,7 +121,6 @@ function HomePage() {
           </Button>
         </section>
         <section className="action-card">
-          <span className="status-pill absolute right-7 top-8">Coming soon</span>
           <div className="card-icon mb-5">
             <CalendarDays className="size-7" />
           </div>
@@ -132,27 +132,57 @@ function HomePage() {
             <HeartHandshake className="size-4" />
             One appointment at a time.
           </p>
-          <Button variant="outline" disabled className="mt-auto">
-            Prepare for a visit
-            <ArrowRight />
+          <Button asChild variant="outline" className="mt-auto">
+            <Link to="/prepare">
+              Prepare for a visit
+              <ArrowRight />
+            </Link>
           </Button>
         </section>
       </div>
       <section className="mt-11">
-        <div className="flex justify-between items-center mb-4">
+        <div className="flex justify-between items-center gap-4 mb-4">
           <h2 className="section-title">Your visits</h2>
-          <span className="text-sm text-muted-foreground">All in good time</span>
+          {data.visits.length > 0 && (
+            <Button asChild variant="link">
+              <Link to="/prepare">Prepare another visit</Link>
+            </Button>
+          )}
         </div>
-        <div className="empty-visits">
-          <CalendarDays className="size-11 text-muted-foreground shrink-0" />
+        {data.visits.length ? (
           <div>
-            <h3 className="font-medium">No visits yet</h3>
-            <p className="text-base text-muted-foreground mt-1">
-              Your upcoming and past appointments will live here.
-            </p>
+            {data.visits.map((visit) => (
+              <article className="visit-row" key={visit.id}>
+                <div>
+                  <h3 className="font-medium">{visitDoctor(data, visit)}</h3>
+                  <p className="text-base text-muted-foreground mt-1">
+                    {visitDate(visit.date)} · {visit.visitType} · {visit.questions.length} questions
+                  </p>
+                  {visit.condition && <p className="text-base mt-1">{visit.condition}</p>}
+                </div>
+                <Button asChild variant="outline" className="shrink-0">
+                  <Link
+                    to={visit.completed ? "/visit/$visitId/summary" : "/visit/$visitId"}
+                    params={{ visitId: visit.id }}
+                  >
+                    {visit.completed ? "Open visit summary" : "Open question list"}
+                    <ArrowRight />
+                  </Link>
+                </Button>
+              </article>
+            ))}
           </div>
-          <span className="status-pill ml-auto hidden sm:inline-flex">Coming soon</span>
-        </div>
+        ) : (
+          <div className="empty-visits">
+            <CalendarDays className="size-11 text-muted-foreground shrink-0" />
+            <div>
+              <h3 className="font-medium">No visits yet</h3>
+              <p className="text-base text-muted-foreground mt-1">
+                Prepare a question list and keep your appointment notes here.
+              </p>
+            </div>
+          </div>
+        )}
       </section>
       {backup && (
         <aside className="backup-banner mt-7">

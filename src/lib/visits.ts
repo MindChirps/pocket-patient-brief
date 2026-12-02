@@ -19,11 +19,7 @@ export function visitDoctor(data: PatientData, visit: Visit): string {
   return visit.doctorName || "Doctor or specialty not recorded";
 }
 
-export function questionListText(
-  data: PatientData,
-  visit: Visit,
-  appUrl: string,
-): string {
+export function questionListText(data: PatientData, visit: Visit, appUrl: string): string {
   const lines = [
     "QUESTIONS FOR MY VISIT",
     `Doctor / specialty: ${visitDoctor(data, visit)}`,

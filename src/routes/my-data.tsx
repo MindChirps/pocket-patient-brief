@@ -55,6 +55,7 @@ const countLabels: [keyof BackupCounts, string][] = [
   ["allergies", "Allergies"],
   ["procedures", "Surgeries / procedures"],
   ["careTeam", "Care team"],
+  ["visits", "Visits"],
 ];
 
 function MyDataPage() {

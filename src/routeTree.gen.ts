@@ -14,6 +14,10 @@ import { Route as BriefRouteImport } from './routes/brief'
 import { Route as IntakeRouteImport } from './routes/intake'
 import { Route as MedicinesRouteImport } from './routes/medicines'
 import { Route as MyDataRouteImport } from './routes/my-data'
+import { Route as PrepareRouteImport } from './routes/prepare'
+import { Route as VisitVisitIdRouteImport } from './routes/visit.$visitId'
+import { Route as VisitVisitIdModeRouteImport } from './routes/visit.$visitId_.mode'
+import { Route as VisitVisitIdSummaryRouteImport } from './routes/visit.$visitId_.summary'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -40,6 +44,26 @@ const MyDataRoute = MyDataRouteImport.update({
   path: '/my-data',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PrepareRoute = PrepareRouteImport.update({
+  id: '/prepare',
+  path: '/prepare',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VisitVisitIdRoute = VisitVisitIdRouteImport.update({
+  id: '/visit/$visitId',
+  path: '/visit/$visitId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VisitVisitIdModeRoute = VisitVisitIdModeRouteImport.update({
+  id: '/visit/$visitId_/mode',
+  path: '/visit/$visitId/mode',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VisitVisitIdSummaryRoute = VisitVisitIdSummaryRouteImport.update({
+  id: '/visit/$visitId_/summary',
+  path: '/visit/$visitId/summary',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -47,6 +71,10 @@ export interface FileRoutesByFullPath {
   '/intake': typeof IntakeRoute
   '/medicines': typeof MedicinesRoute
   '/my-data': typeof MyDataRoute
+  '/prepare': typeof PrepareRoute
+  '/visit/$visitId': typeof VisitVisitIdRoute
+  '/visit/$visitId/mode': typeof VisitVisitIdModeRoute
+  '/visit/$visitId/summary': typeof VisitVisitIdSummaryRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -54,6 +82,10 @@ export interface FileRoutesByTo {
   '/intake': typeof IntakeRoute
   '/medicines': typeof MedicinesRoute
   '/my-data': typeof MyDataRoute
+  '/prepare': typeof PrepareRoute
+  '/visit/$visitId': typeof VisitVisitIdRoute
+  '/visit/$visitId/mode': typeof VisitVisitIdModeRoute
+  '/visit/$visitId/summary': typeof VisitVisitIdSummaryRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -62,13 +94,45 @@ export interface FileRoutesById {
   '/intake': typeof IntakeRoute
   '/medicines': typeof MedicinesRoute
   '/my-data': typeof MyDataRoute
+  '/prepare': typeof PrepareRoute
+  '/visit/$visitId': typeof VisitVisitIdRoute
+  '/visit/$visitId_/mode': typeof VisitVisitIdModeRoute
+  '/visit/$visitId_/summary': typeof VisitVisitIdSummaryRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/brief' | '/intake' | '/medicines' | '/my-data'
+  fullPaths:
+    | '/'
+    | '/brief'
+    | '/intake'
+    | '/medicines'
+    | '/my-data'
+    | '/prepare'
+    | '/visit/$visitId'
+    | '/visit/$visitId/mode'
+    | '/visit/$visitId/summary'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/brief' | '/intake' | '/medicines' | '/my-data'
-  id: '__root__' | '/' | '/brief' | '/intake' | '/medicines' | '/my-data'
+  to:
+    | '/'
+    | '/brief'
+    | '/intake'
+    | '/medicines'
+    | '/my-data'
+    | '/prepare'
+    | '/visit/$visitId'
+    | '/visit/$visitId/mode'
+    | '/visit/$visitId/summary'
+  id:
+    | '__root__'
+    | '/'
+    | '/brief'
+    | '/intake'
+    | '/medicines'
+    | '/my-data'
+    | '/prepare'
+    | '/visit/$visitId'
+    | '/visit/$visitId_/mode'
+    | '/visit/$visitId_/summary'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -77,6 +141,10 @@ export interface RootRouteChildren {
   IntakeRoute: typeof IntakeRoute
   MedicinesRoute: typeof MedicinesRoute
   MyDataRoute: typeof MyDataRoute
+  PrepareRoute: typeof PrepareRoute
+  VisitVisitIdRoute: typeof VisitVisitIdRoute
+  VisitVisitIdModeRoute: typeof VisitVisitIdModeRoute
+  VisitVisitIdSummaryRoute: typeof VisitVisitIdSummaryRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -116,6 +184,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MyDataRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/prepare': {
+      id: '/prepare'
+      path: '/prepare'
+      fullPath: '/prepare'
+      preLoaderRoute: typeof PrepareRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/visit/$visitId': {
+      id: '/visit/$visitId'
+      path: '/visit/$visitId'
+      fullPath: '/visit/$visitId'
+      preLoaderRoute: typeof VisitVisitIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/visit/$visitId_/mode': {
+      id: '/visit/$visitId_/mode'
+      path: '/visit/$visitId/mode'
+      fullPath: '/visit/$visitId/mode'
+      preLoaderRoute: typeof VisitVisitIdModeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/visit/$visitId_/summary': {
+      id: '/visit/$visitId_/summary'
+      path: '/visit/$visitId/summary'
+      fullPath: '/visit/$visitId/summary'
+      preLoaderRoute: typeof VisitVisitIdSummaryRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -125,6 +221,10 @@ const rootRouteChildren: RootRouteChildren = {
   IntakeRoute: IntakeRoute,
   MedicinesRoute: MedicinesRoute,
   MyDataRoute: MyDataRoute,
+  PrepareRoute: PrepareRoute,
+  VisitVisitIdRoute: VisitVisitIdRoute,
+  VisitVisitIdModeRoute: VisitVisitIdModeRoute,
+  VisitVisitIdSummaryRoute: VisitVisitIdSummaryRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

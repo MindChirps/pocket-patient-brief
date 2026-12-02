@@ -1,4 +1,5 @@
 <!-- LOVABLE:BEGIN -->
+
 > [!IMPORTANT]
 > This project is connected to [Lovable](https://lovable.dev). Avoid rewriting
 > published git history — force pushing, or rebasing/amending/squashing commits
@@ -27,9 +28,11 @@ use the editor.
   `LOVABLE_API_KEY`. When Lovable does not provide one, users can bring their
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
+
 <!-- LOVABLE:END -->
 
 ## PatientBrief architecture
+
 - All PatientBrief persistence is owned by `src/lib/storage.ts`; app screens only use the patient provider, so health records never reach server functions or Supabase. Generated, unused platform auth files remain untouched and must never be imported into PatientBrief.
 - Validate versioned text-only patient records before reading/writing; preserve unreadable or future-version data instead of silently replacing it.
 - Keep intake and summary at separate typed TanStack routes with shared shell/provider; browser reads and offline registration happen after hydration.
@@ -38,3 +41,4 @@ use the editor.
 - Brief PDFs are generated client-side with jsPDF + html2canvas-pro (dynamic import; html2canvas cannot parse oklch) from the .patient-paper element and shared as files; no patient data in URLs or servers (privacy promise).
 - Imports and delete-all go through the provider's `replace` (storage `replaceData`), which clears a prior read failure because the user explicitly chose to overwrite.
 - Pharmacist list does duplicate-generic detection only (`src/lib/pharmacist.ts`); never add drug-interaction checking (product principle).
+- Step 3 visit coaching is deterministic and uses only versioned static JSON question files; visits, answers and summaries persist through the patient provider and remain excluded from URLs and server calls.

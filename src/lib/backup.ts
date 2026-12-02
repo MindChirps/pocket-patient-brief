@@ -16,6 +16,7 @@ export type BackupCounts = {
   allergies: number;
   procedures: number;
   careTeam: number;
+  visits: number;
 };
 
 export function countRecords(data: PatientData): BackupCounts {
@@ -25,6 +26,7 @@ export function countRecords(data: PatientData): BackupCounts {
     allergies: data.allergies.length,
     procedures: data.procedures.length,
     careTeam: data.careTeam.length,
+    visits: data.visits.length,
   };
 }
 
