@@ -32,7 +32,7 @@ export function Welcome() {
           <div className="border-y border-border py-3 mb-5">
             <div className="welcome-feature">
               <ShieldCheck />
-              <span>Your data stays on this phone</span>
+              <span>Your records stay on this phone</span>
             </div>
             <div className="welcome-feature">
               <HeartHandshake />
@@ -72,7 +72,7 @@ export function Welcome() {
             <ArrowRight />
           </Button>
           <p className="mt-4 text-center text-sm text-muted-foreground">
-            No account. No uploads. Just a little clarity.
+            No account. Optional AI uses only details you approve.
           </p>
         </Dialog.Content>
       </Dialog.Portal>

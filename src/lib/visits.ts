@@ -21,6 +21,7 @@ export function visitDoctor(data: PatientData, visit: Visit): string {
 
 export function questionListText(data: PatientData, visit: Visit, appUrl: string): string {
   const lines = [
+    ...(visit.redFlagNote ? [visit.redFlagNote, ""] : []),
     "QUESTIONS FOR MY VISIT",
     `Doctor / specialty: ${visitDoctor(data, visit)}`,
     `Date: ${visitDate(visit.date)}`,
@@ -37,6 +38,7 @@ export function questionListText(data: PatientData, visit: Visit, appUrl: string
 
 export function visitSummaryText(data: PatientData, visit: Visit, appUrl: string): string {
   const lines = [
+    ...(visit.redFlagNote ? [visit.redFlagNote, ""] : []),
     "VISIT SUMMARY",
     `Doctor / specialty: ${visitDoctor(data, visit)}`,
     `Date: ${visitDate(visit.date)}`,

@@ -33,7 +33,7 @@ use the editor.
 
 ## PatientBrief architecture
 
-- All PatientBrief persistence is owned by `src/lib/storage.ts`; app screens only use the patient provider, so health records never reach server functions or Supabase. Generated, unused platform auth files remain untouched and must never be imported into PatientBrief.
+- Patient records persist only through `src/lib/storage.ts` and the provider. Only explicit, per-field-consented, scrubbed Coach input reaches the server; anonymous feedback and daily counts are the only database records. Never import platform auth into PatientBrief.
 - Validate versioned text-only patient records before reading/writing; preserve unreadable or future-version data instead of silently replacing it.
 - Keep intake and summary at separate typed TanStack routes with shared shell/provider; browser reads and offline registration happen after hydration.
 - Generate the offline worker with VitePWA and register only through the preview-guarded wrapper; cache same-origin navigation network-first and exclude OAuth.
@@ -41,4 +41,5 @@ use the editor.
 - Brief PDFs are generated client-side with jsPDF + html2canvas-pro (dynamic import; html2canvas cannot parse oklch) from the .patient-paper element and shared as files; no patient data in URLs or servers (privacy promise).
 - Imports and delete-all go through the provider's `replace` (storage `replaceData`), which clears a prior read failure because the user explicitly chose to overwrite.
 - Pharmacist list does duplicate-generic detection only (`src/lib/pharmacist.ts`); never add drug-interaction checking (product principle).
-- Step 3 visit coaching is deterministic and uses only versioned static JSON question files; visits, answers and summaries persist through the patient provider and remain excluded from URLs and server calls.
+- Library coaching is deterministic using versioned static JSON. Optional OpenAI tailoring uses `coach.functions.ts` (TanStack server functions, not Supabase Edge Functions), strict allowlists, canonical library text, 15-second browser fallback and atomic server-only daily counters; visits, answers and summaries never reach the server. This keeps the platform server boundary and the privacy promise intact.
+- OpenAI calls use the explicit user-selected LLM_API_KEY directly, not the AI gateway, so patient context is not stored in gateway request logs; secrets and raw requests must never be logged.

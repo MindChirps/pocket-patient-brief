@@ -63,6 +63,10 @@ export function findConditionLibrary(condition: string) {
   );
 }
 
+export function libraryCandidates(condition: string): LibraryQuestion[] {
+  return [...(findConditionLibrary(condition)?.questions ?? []), ...generalQuestions].slice(0, 60);
+}
+
 /** Deterministic library-only coach: worries first, then condition questions, with general questions filling gaps. */
 export function buildQuestionList(input: {
   condition: string;

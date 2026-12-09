@@ -3,6 +3,7 @@ import { ArrowLeft, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { usePatient } from "@/components/patientbrief/provider";
 import { PlainShareButton } from "@/components/patientbrief/plain-share";
+import { VisitFeedback } from "@/components/patientbrief/visit-feedback";
 import { disclaimer } from "@/lib/brief";
 import { visitDate, visitDoctor, visitSummaryText } from "@/lib/visits";
 
@@ -55,6 +56,14 @@ function VisitSummaryPage() {
           </Link>
         </Button>
       </div>
+      {visit.redFlagNote && (
+        <div
+          role="alert"
+          className="mb-6 border-l-4 border-destructive bg-destructive/10 text-foreground p-4"
+        >
+          {visit.redFlagNote}
+        </div>
+      )}
       <div className="no-print flex flex-wrap justify-between items-end gap-5 mb-7">
         <div>
           <p className="eyebrow mb-2">Visit summary</p>
@@ -123,6 +132,7 @@ function VisitSummaryPage() {
         </section>
         <p className="paper-footer text-sm text-muted-foreground mt-6">{disclaimer}</p>
       </div>
+      <VisitFeedback key={visit.id} visitType={visit.visitType} />
     </main>
   );
 }

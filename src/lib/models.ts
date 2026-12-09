@@ -71,6 +71,7 @@ export const visitSchema = z.object({
   goalsForVisit: z.array(text).max(3),
   questions: z.array(visitQuestionSchema),
   summary: text.optional(),
+  redFlagNote: text.nullable().optional(),
   completed: z.boolean(),
 });
 export const dataSchema = z.object({

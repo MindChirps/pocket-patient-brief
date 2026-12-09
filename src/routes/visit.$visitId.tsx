@@ -168,6 +168,14 @@ function QuestionListPage() {
           </Link>
         </Button>
       </div>
+      {visit.redFlagNote && (
+        <div
+          role="alert"
+          className="mb-6 border-l-4 border-destructive bg-destructive/10 text-foreground p-4"
+        >
+          {visit.redFlagNote}
+        </div>
+      )}
       <div className="no-print flex flex-wrap justify-between items-end gap-5 mb-7">
         <div>
           <p className="eyebrow mb-2">Your question list</p>

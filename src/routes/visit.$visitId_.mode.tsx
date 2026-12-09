@@ -112,6 +112,14 @@ function VisitModePage() {
       }}
     >
       <div className="visit-mode-inner">
+        {visit.redFlagNote && (
+          <div
+            role="alert"
+            className="mb-6 border-l-4 border-destructive bg-destructive/10 text-foreground p-4"
+          >
+            {visit.redFlagNote}
+          </div>
+        )}
         <header className="flex items-center justify-between gap-4">
           <Button asChild variant="ghost" className="px-0">
             <Link to="/visit/$visitId" params={{ visitId }}>

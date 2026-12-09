@@ -2,12 +2,22 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
+import { useServerFn } from "@tanstack/react-start";
+import { AiConsent } from "@/components/patientbrief/ai-consent";
+import {
+  asVisitQuestions,
+  makeAiInput,
+  urgentNote,
+  withLibraryFallback,
+  type Consent,
+} from "@/lib/ai-coach";
+import { generateQuestions } from "@/lib/coach.functions";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/patientbrief/fields";
 import { usePatient } from "@/components/patientbrief/provider";
 import { buildQuestionList, VISIT_TYPES, WORRY_OPTIONS } from "@/lib/questions";
 import { todayInputValue } from "@/lib/visits";
-import type { Visit } from "@/lib/models";
+import type { Visit, VisitQuestion } from "@/lib/models";
 
 export const Route = createFileRoute("/prepare")({
   head: () => ({
@@ -21,7 +31,8 @@ export const Route = createFileRoute("/prepare")({
       { property: "og:title", content: "Prepare for a visit — PatientBrief" },
       {
         property: "og:description",
-        content: "Build a thoughtful doctor-visit question list without AI or online storage.",
+        content:
+          "Prepare private library questions with optional, consent-based OpenAI suggestions.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -43,6 +54,9 @@ function PreparePage() {
   const [situation, setSituation] = useState("");
   const [worries, setWorries] = useState<string[]>([]);
   const [otherWorry, setOtherWorry] = useState("");
+  const [showConsent, setShowConsent] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const generate = useServerFn(generateQuestions);
 
   useEffect(() => setDate(todayInputValue()), []);
 
@@ -58,12 +72,36 @@ function PreparePage() {
     });
   }
 
-  function buildList() {
+  const goals = worries.map((worry) =>
+    worry === "Other" && otherWorry.trim() ? `Other: ${otherWorry.trim()}` : worry,
+  );
+  const setup = { condition, situation: situation.trim(), visitType, worries: goals };
+  const localWarning = urgentNote({
+    statusNote: situation,
+    worries: goals,
+    country: data.profile.country,
+  });
+
+  async function buildList(consent?: Consent) {
     if (!condition || !visitType || !doctorReady || !date) return;
+    if (busy) return;
+    setBusy(true);
+    const fallback = {
+      questions: buildQuestionList({ condition, visitType, worries: goals }),
+      redFlagNote: localWarning,
+    };
+    const result: { questions: VisitQuestion[]; redFlagNote: string | null } = consent
+      ? await withLibraryFallback(async () => {
+          const input = makeAiInput(data, setup, consent);
+          const response = await generate({ data: input });
+          if (!response.ok) return fallback;
+          return {
+            questions: asVisitQuestions(response.output),
+            redFlagNote: localWarning ?? response.output.redFlagNote,
+          };
+        }, fallback)
+      : fallback;
     const id = crypto.randomUUID();
-    const goals = worries.map((worry) =>
-      worry === "Other" && otherWorry.trim() ? `Other: ${otherWorry.trim()}` : worry,
-    );
     const visit: Visit = {
       id,
       date,
@@ -72,10 +110,12 @@ function PreparePage() {
       condition,
       situation: situation.trim(),
       goalsForVisit: goals,
-      questions: buildQuestionList({ condition, visitType, worries: goals }),
+      questions: result.questions,
+      redFlagNote: result.redFlagNote,
       completed: false,
     };
     const saved = update((current) => ({ ...current, visits: [visit, ...current.visits] }));
+    setBusy(false);
     if (!saved) {
       toast.error("The visit could not be saved on this device.");
       return;
@@ -100,8 +140,8 @@ function PreparePage() {
       <p className="eyebrow mb-2">Prepare for a visit</p>
       <h1 className="display-title">A few questions, ready for the doctor.</h1>
       <p className="text-muted-foreground mt-3 max-w-2xl">
-        Three short steps. Your list comes only from the written question library — no AI and
-        nothing sent online.
+        Your question list starts with the written library. OpenAI suggestions are optional and need
+        your permission.
       </p>
 
       <div className="coach-progress mt-8 mb-8" aria-label={`Step ${step} of 3`}>
@@ -231,7 +271,7 @@ function PreparePage() {
                 type="textarea"
                 maxLength={200}
                 placeholder="A short note about what has happened so far"
-                hint={`${situation.length}/200 characters. This note stays on this device.`}
+                hint={`${situation.length}/200 characters. Sent to OpenAI only if you choose it. Leave out identifying details.`}
               />
             </div>
             <fieldset className="mt-6">
@@ -271,11 +311,28 @@ function PreparePage() {
                 <ArrowLeft />
                 Back
               </Button>
-              <Button disabled={!condition} onClick={buildList}>
+              <Button disabled={!condition || busy} onClick={() => setShowConsent(true)}>
                 Build my question list
                 <ArrowRight />
               </Button>
             </div>
+            {localWarning && (
+              <div
+                role="alert"
+                className="mt-6 border-l-4 border-destructive bg-destructive/10 text-foreground p-4"
+              >
+                {localWarning}
+              </div>
+            )}
+            {showConsent && condition && (
+              <AiConsent
+                data={data}
+                setup={setup}
+                busy={busy}
+                onApprove={(consent) => void buildList(consent)}
+                onSkip={() => void buildList()}
+              />
+            )}
           </>
         )}
       </section>

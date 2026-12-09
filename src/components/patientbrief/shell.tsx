@@ -51,7 +51,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </nav>
           <span className="desktop-privacy flex items-center gap-2 text-sm text-muted-foreground">
             <ShieldCheck className="size-4 text-primary" />
-            Only on your device
+            Records on your device
           </span>
         </div>
       </header>

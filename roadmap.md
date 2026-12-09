@@ -28,9 +28,10 @@
 ## Step 4
 
 - [x] Create anonymous feedback and server-only atomic daily rate limits
-- [ ] Add per-field consent and scrubbed, allowlisted request construction
-- [ ] Connect optional OpenAI tailoring with validated output and 15-second library fallback
-- [ ] Add urgent-symptom warning and anonymous visit feedback
+- [x] Add per-field consent and scrubbed, allowlisted request construction
+- [x] Connect optional OpenAI tailoring with validated output and 15-second library fallback
+- [x] Add urgent-symptom warning and anonymous visit feedback
 - [ ] Verify privacy, limits, fallbacks and the complete visit flow
 - [ ] Show the exact synthetic sample request body
-- [ ] Make the existing Supabase LLM_API_KEY available to the app server; Supabase Edge Function secrets are not shared with this runtime
+- [x] Make the existing Supabase LLM_API_KEY available to the app server; Supabase Edge Function secrets are not shared with this runtime
+- [ ] Paid OpenAI end-to-end call and published-IP verification await user go-ahead and publishing; no paid test call was made after the skipped question
