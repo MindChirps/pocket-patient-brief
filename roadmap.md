@@ -24,3 +24,13 @@
 - [x] Build saved visit summary, follow-up section and family sharing
 - [x] Enable Home visit preparation and visit history
 - [x] Test selection rules and verify the full visit flow on desktop and mobile
+
+## Step 4
+
+- [x] Create anonymous feedback and server-only atomic daily rate limits
+- [ ] Add per-field consent and scrubbed, allowlisted request construction
+- [ ] Connect optional OpenAI tailoring with validated output and 15-second library fallback
+- [ ] Add urgent-symptom warning and anonymous visit feedback
+- [ ] Verify privacy, limits, fallbacks and the complete visit flow
+- [ ] Show the exact synthetic sample request body
+- [ ] Make the existing Supabase LLM_API_KEY available to the app server; Supabase Edge Function secrets are not shared with this runtime

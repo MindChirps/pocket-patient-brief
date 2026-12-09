@@ -14,13 +14,65 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      ai_rate_limits: {
+        Row: {
+          count: number
+          day: string
+          ip_hash: string
+        }
+        ComputedFields: never
+        Insert: {
+          count: number
+          day: string
+          ip_hash: string
+        }
+        Update: {
+          count?: number
+          day?: string
+          ip_hash?: string
+        }
+        Relationships: []
+      }
+      feedback: {
+        Row: {
+          app_version: string | null
+          comment: string | null
+          covered_something_new: boolean | null
+          created_at: string | null
+          id: string
+          used_in_visit: boolean | null
+          visit_type: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          app_version?: string | null
+          comment?: string | null
+          covered_something_new?: boolean | null
+          created_at?: string | null
+          id?: string
+          used_in_visit?: boolean | null
+          visit_type?: string | null
+        }
+        Update: {
+          app_version?: string | null
+          comment?: string | null
+          covered_something_new?: boolean | null
+          created_at?: string | null
+          id?: string
+          used_in_visit?: boolean | null
+          visit_type?: string | null
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      consume_ai_request: {
+        Args: { p_day: string; p_ip_hash: string }
+        Returns: boolean
+      }
     }
     Enums: {
       [_ in never]: never
