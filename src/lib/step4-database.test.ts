@@ -77,11 +77,23 @@ describe.skipIf(
       });
     expect(result.error !== null).toBe(true);
   }, 15000);
-  it("reads back the synthetic feedback submitted through the real visit screen", async () => {
+  it("allows anonymous feedback submission without reading back to the visitor", async () => {
+    const comment = `Synthetic repeatable verification ${crypto.randomUUID()}`;
+    const inserted = await client()
+      .from("feedback")
+      .insert({
+        used_in_visit: true,
+        covered_something_new: true,
+        visit_type: "Second opinion",
+        comment,
+        app_version: "1.0.0",
+      });
+    expect(inserted.error).toBeNull();
+    expect(inserted.data).toBeNull();
     const result = await client(true)
       .from("feedback")
       .select("used_in_visit,covered_something_new,visit_type,app_version")
-      .eq("comment", "Synthetic Step 4 verification: useful question list.")
+      .eq("comment", comment)
       .limit(1)
       .single();
     expect(result.data).toEqual({

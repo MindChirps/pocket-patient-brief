@@ -42,12 +42,12 @@ export function AiConsent({
             <span className="min-w-0">
               <span className="font-medium">{label}</span>
               <span className="block text-sm text-muted-foreground break-words">
-                {key === "isCaregiver"
-                  ? data.profile.isCaregiver
-                    ? "Family member"
-                    : "Self"
-                  : !consent[key]
-                    ? "Not sent"
+                {!consent[key]
+                  ? "Not sent"
+                  : key === "isCaregiver"
+                    ? data.profile.isCaregiver
+                      ? "Family member"
+                      : "Self"
                     : Array.isArray(preview[key])
                       ? preview[key]?.join(", ") || "None recorded"
                       : String(preview[key] || "Not recorded")}

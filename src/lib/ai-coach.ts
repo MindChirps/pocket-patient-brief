@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { profileSchema, type PatientData, type VisitQuestion } from "./models";
-import { VISIT_TYPES, libraryCandidates } from "./questions";
+import { VISIT_TYPES, libraryCandidates, libraryQuestion } from "./questions";
 
 const shortText = z.string().max(100);
 export const aiInputSchema = z.strictObject({
@@ -189,7 +189,7 @@ export function asVisitQuestions(output: AiOutput): VisitQuestion[] {
     text: q.text,
     theme: q.theme,
     whyAsk: q.whyAsk,
-    source: q.source,
+    source: q.libraryId && libraryQuestion(q.libraryId)?.text !== q.text ? "ai" : q.source,
     notCovered: false,
     starred: false,
     answer: "",

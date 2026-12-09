@@ -31,7 +31,7 @@
 - [x] Add per-field consent and scrubbed, allowlisted request construction
 - [x] Connect optional OpenAI tailoring with validated output and 15-second library fallback
 - [x] Add urgent-symptom warning and anonymous visit feedback
-- [ ] Verify privacy, limits, fallbacks and the complete visit flow
-- [ ] Show the exact synthetic sample request body
+- [x] Verify privacy, limits, fallbacks and the complete visit flow — 69 tests pass; real database access restrictions and atomic 20-call limit verified; browser consent, library fallback, feedback and reload persistence verified at 614px and 390px; no paid OpenAI call made
+- [x] Show the exact synthetic sample request body — captured request and decoded approved payload saved in Files
 - [x] Make the existing Supabase LLM_API_KEY available to the app server; Supabase Edge Function secrets are not shared with this runtime
 - [ ] Paid OpenAI end-to-end call and published-IP verification await user go-ahead and publishing; no paid test call was made after the skipped question
