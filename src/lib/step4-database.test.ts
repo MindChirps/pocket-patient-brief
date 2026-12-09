@@ -77,6 +77,23 @@ describe.skipIf(
       });
     expect(result.error !== null).toBe(true);
   }, 15000);
+  it("rejects anonymous feedback outside the approved submission shape", async () => {
+    const anon = client();
+    const valid = {
+      used_in_visit: true,
+      covered_something_new: false,
+      visit_type: "Second opinion",
+      comment: "Synthetic policy verification",
+      app_version: "1.0.0",
+    };
+    const results = await Promise.all([
+      anon.from("feedback").insert({ ...valid, used_in_visit: null }),
+      anon.from("feedback").insert({ ...valid, visit_type: "Unsupported visit" }),
+      anon.from("feedback").insert({ ...valid, app_version: "2.0.0" }),
+      anon.from("feedback").insert({ ...valid, comment: null }),
+    ]);
+    expect(results.every((result) => result.error !== null)).toBe(true);
+  }, 15000);
   it("allows anonymous feedback submission without reading back to the visitor", async () => {
     const comment = `Synthetic repeatable verification ${crypto.randomUUID()}`;
     const inserted = await client()
