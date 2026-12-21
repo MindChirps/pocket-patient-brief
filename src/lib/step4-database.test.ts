@@ -101,7 +101,7 @@ describe.skipIf(
       .insert({
         used_in_visit: true,
         covered_something_new: true,
-        visit_type: "Second opinion",
+        visit_type: "New symptom / problem",
         comment,
         app_version: "1.0.0",
       });

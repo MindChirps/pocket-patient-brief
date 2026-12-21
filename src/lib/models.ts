@@ -55,6 +55,8 @@ export const visitQuestionSchema = z.object({
   text,
   theme: text,
   whyAsk: text.optional(),
+  whyNow: text.optional(),
+  audience: z.enum(["doctor", "nurse", "billing", "pharmacist"]).optional(),
   source: z.enum(["library", "ai", "mine"]),
   answer: text.optional(),
   notCovered: z.boolean(),
@@ -72,6 +74,8 @@ export const visitSchema = z.object({
   questions: z.array(visitQuestionSchema),
   summary: text.optional(),
   redFlagNote: text.nullable().optional(),
+  aiStatus: z.enum(["ai", "library", "skipped"]).optional(),
+  aiUnavailableReason: text.optional(),
   completed: z.boolean(),
 });
 export const dataSchema = z.object({

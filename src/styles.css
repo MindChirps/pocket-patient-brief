@@ -633,6 +633,11 @@ progress::-moz-progress-bar {
     }
   }
 }
+@media screen {
+  .patient-paper .paper-footer {
+    display: none;
+  }
+}
 @page {
   size: auto;
   margin: 10mm;

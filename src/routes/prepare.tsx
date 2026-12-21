@@ -5,7 +5,9 @@ import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { AiConsent } from "@/components/patientbrief/ai-consent";
 import {
+  aiUnavailableReason,
   asVisitQuestions,
+  inferVisitType,
   makeAiInput,
   urgentNote,
   withLibraryFallback,
@@ -75,7 +77,22 @@ function PreparePage() {
   const goals = worries.map((worry) =>
     worry === "Other" && otherWorry.trim() ? `Other: ${otherWorry.trim()}` : worry,
   );
-  const setup = { condition, situation: situation.trim(), visitType, worries: goals };
+  const selectedDoctor = data.careTeam.find((doctor) => doctor.id === doctorChoice);
+  const customSpecialtyParts = doctorName.split(/\s+[—–-]\s+/);
+  const customSpecialty = /\b(?:dr|doctor)\b/i.test(doctorName)
+    ? customSpecialtyParts.length > 1
+      ? (customSpecialtyParts.at(-1)?.trim() ?? "")
+      : ""
+    : doctorName.trim();
+  const effectiveVisitType = inferVisitType(visitType, situation);
+  const setup = {
+    condition,
+    situation: situation.trim(),
+    visitType: effectiveVisitType,
+    worries: goals,
+    doctorSpecialty: selectedDoctor?.specialty ?? customSpecialty,
+    ...(customDoctor ? { doctorName: doctorName.trim() } : {}),
+  };
   const localWarning = urgentNote({
     statusNote: situation,
     worries: goals,
@@ -86,32 +103,57 @@ function PreparePage() {
     if (!condition || !visitType || !doctorReady || !date) return;
     if (busy) return;
     setBusy(true);
-    const fallback = {
-      questions: buildQuestionList({ condition, visitType, worries: goals }),
-      redFlagNote: localWarning,
+    type BuildResult = {
+      questions: VisitQuestion[];
+      redFlagNote: string | null;
+      aiStatus: "ai" | "library" | "skipped";
+      aiUnavailableReason?: string;
     };
-    const result: { questions: VisitQuestion[]; redFlagNote: string | null } = consent
+    const libraryQuestions = buildQuestionList({
+      condition,
+      visitType: effectiveVisitType,
+      worries: goals,
+    });
+    const fallbackFor = (reason: string): BuildResult => ({
+      questions: libraryQuestions,
+      redFlagNote: localWarning,
+      aiStatus: "library",
+      aiUnavailableReason: reason,
+    });
+    const result: BuildResult = consent
       ? await withLibraryFallback(async () => {
           const input = makeAiInput(data, setup, consent);
           const response = await generate({ data: input });
-          if (!response.ok) return fallback;
+          if (!response.ok) {
+            console.error("AI Coach request failed", { code: response.status });
+            return fallbackFor(aiUnavailableReason(response.status));
+          }
           return {
             questions: asVisitQuestions(response.output),
             redFlagNote: localWarning ?? response.output.redFlagNote,
+            aiStatus: "ai",
           };
-        }, fallback)
-      : fallback;
+        }, fallbackFor)
+      : {
+          questions: libraryQuestions,
+          redFlagNote: localWarning,
+          aiStatus: "skipped",
+        };
     const id = crypto.randomUUID();
     const visit: Visit = {
       id,
       date,
       ...(customDoctor ? { doctorName: doctorName.trim() } : { doctorId: doctorChoice }),
-      visitType,
+      visitType: effectiveVisitType,
       condition,
       situation: situation.trim(),
       goalsForVisit: goals,
       questions: result.questions,
       redFlagNote: result.redFlagNote,
+      aiStatus: result.aiStatus,
+      ...(result.aiUnavailableReason
+        ? { aiUnavailableReason: result.aiUnavailableReason }
+        : {}),
       completed: false,
     };
     const saved = update((current) => ({ ...current, visits: [visit, ...current.visits] }));

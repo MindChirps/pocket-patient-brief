@@ -8,8 +8,12 @@ export const aiInputSchema = z.strictObject({
   sex: profileSchema.shape.sex.optional(),
   country: z.string().max(60).optional(),
   isCaregiver: z.boolean().optional(),
+  doctorSpecialty: shortText.optional(),
   condition: shortText.optional(),
   statusNote: z.string().max(200).optional(),
+  visitPurpose: z.string().max(300).optional(),
+  currentTreatment: z.string().max(200).optional(),
+  procedures: z.array(shortText).max(10).optional(),
   otherConditions: z.array(shortText).max(10).optional(),
   medications: z.array(shortText).max(20).optional(),
   visitType: z.enum(VISIT_TYPES).optional(),
@@ -25,8 +29,12 @@ export const CONSENT_FIELDS = [
   ["sex", "Sex"],
   ["country", "Country"],
   ["isCaregiver", "Family member or self"],
+  ["doctorSpecialty", "Doctor specialty"],
   ["condition", "Condition"],
-  ["statusNote", "Where things stand"],
+  ["statusNote", "Main concern / where things stand"],
+  ["visitPurpose", "Visit purpose"],
+  ["currentTreatment", "Current treatment"],
+  ["procedures", "Procedures (names only)"],
   ["otherConditions", "Other conditions (names only)"],
   ["visitType", "Visit type"],
   ["worries", "Worries"],
@@ -40,14 +48,26 @@ export function defaultConsent(): Consent {
     sex: true,
     country: true,
     isCaregiver: true,
+    doctorSpecialty: true,
     condition: true,
     statusNote: true,
+    visitPurpose: true,
+    currentTreatment: true,
+    procedures: true,
     otherConditions: true,
     visitType: true,
     worries: true,
     medications: false,
   };
 }
+export type CoachSetup = {
+  condition: string;
+  situation: string;
+  visitType: string;
+  worries: string[];
+  doctorSpecialty?: string;
+  doctorName?: string;
+};
 /** Applied in the browser and again on the server. Never send raw free text. */
 export function scrubText(text: string): string {
   return text
@@ -85,16 +105,23 @@ export function scrubInput(input: AiInput): AiInput {
     ),
   );
 }
-export function makeAiInput(
-  data: PatientData,
-  setup: { condition: string; situation: string; visitType: string; worries: string[] },
-  consent: Consent,
-): AiInput {
+export function inferVisitType(visitType: string, concern: string): string {
+  if (
+    visitType === "Routine follow-up" &&
+    /\b(?:new|since|started|sudden|worse|worsening|high|low|abnormal|pain|bleeding|blood|fever|vomiting|breathless|breathing|dizziness|confusion)\b/i.test(
+      concern,
+    )
+  )
+    return "New symptom / problem";
+  return visitType;
+}
+export function makeAiInput(data: PatientData, setup: CoachSetup, consent: Consent): AiInput {
   const clean = (text: string, max = 100) => scrubText(text).slice(0, max);
   const identifiers = [
     data.profile.preferredName,
     data.profile.caregiverName,
     data.profile.emergencyContact.name,
+    setup.doctorName,
     ...data.careTeam.flatMap((d) => [d.name, d.hospitalOrClinic]),
   ].filter((s): s is string => Boolean(s?.trim()));
   const privateText = (text: string, max = 100) =>
@@ -106,13 +133,37 @@ export function makeAiInput(
       ),
       max,
     );
+  const treatmentPattern =
+    /chemo|chemotherapy|radiation|radiotherapy|immunotherapy|targeted therapy|hormone therapy|surgery|operation|transplant|dialysis|insulin|cycle\s*\d+|(?:first|second|third|fourth|fifth|\d+(?:st|nd|rd|th))\s+(?:\w+\s+){0,2}cycle/i;
+  const treatmentNotes = [
+    ...data.conditions
+      .filter((item) => item.status === "active" || item.name === setup.condition)
+      .map((item) => item.notes ?? ""),
+    ...data.medications.map((item) => item.reason ?? ""),
+  ]
+    .map((item) => privateText(item, 200))
+    .filter((item) => treatmentPattern.test(item));
+  const currentTreatment = [...new Set(treatmentNotes)].join("; ").slice(0, 200);
   return aiInputSchema.parse({
     ...(consent.ageRange ? { ageRange: data.profile.ageRange } : {}),
     ...(consent.sex ? { sex: data.profile.sex } : {}),
     ...(consent.country ? { country: privateText(data.profile.country, 60) } : {}),
     ...(consent.isCaregiver ? { isCaregiver: data.profile.isCaregiver } : {}),
+    ...(consent.doctorSpecialty
+      ? { doctorSpecialty: privateText(setup.doctorSpecialty ?? "") }
+      : {}),
     ...(consent.condition ? { condition: privateText(setup.condition) } : {}),
     ...(consent.statusNote ? { statusNote: privateText(setup.situation, 200) } : {}),
+    ...(consent.visitPurpose ? { visitPurpose: privateText(setup.worries.join("; "), 300) } : {}),
+    ...(consent.currentTreatment ? { currentTreatment } : {}),
+    ...(consent.procedures
+      ? {
+          procedures: data.procedures
+            .map((item) => privateText(item.name))
+            .filter(Boolean)
+            .slice(0, 10),
+        }
+      : {}),
     ...(consent.otherConditions
       ? {
           otherConditions: data.conditions
@@ -138,66 +189,134 @@ export function makeAiInput(
     ),
   });
 }
+const generatedQuestionSchema = z.strictObject({
+  text: z.string().trim().min(5).max(500),
+  audience: z.enum(["doctor", "nurse", "billing", "pharmacist"]),
+  whyNow: z.string().trim().min(1).max(500),
+});
+const supplementQuestionSchema = z.strictObject({
+  libraryId: z.string().max(80).nullable().optional(),
+  text: z.string().trim().min(5).max(500),
+  audience: z.enum(["doctor", "nurse", "billing", "pharmacist"]),
+  whyNow: z.string().trim().min(1).max(500),
+});
 export const aiOutputSchema = z.strictObject({
-  questions: z
-    .array(
-      z.strictObject({
-        libraryId: z.string().max(80).nullable(),
-        text: z.string().min(5).max(500),
-        theme: z.string().min(1).max(80),
-        whyAsk: z.string().max(500),
-        source: z.enum(["library", "ai"]),
-      }),
-    )
-    .min(8)
-    .max(15),
+  topQuestions: z.array(generatedQuestionSchema).length(3),
+  ifTime: z.array(supplementQuestionSchema).max(5),
   redFlagNote: z.string().min(1).max(400).nullable(),
 });
 export type AiOutput = z.infer<typeof aiOutputSchema>;
+const questionStopWords = new Set(
+  "about after could should would what when where which while with from have has been this that your mine does will would into there their them then than please doctor nurse know tell explain discuss manage related".split(
+    " ",
+  ),
+);
+function normalisedQuestion(text: string): string {
+  return text.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+}
+function duplicateByMeaning(a: string, b: string): boolean {
+  const normalA = normalisedQuestion(a);
+  const normalB = normalisedQuestion(b);
+  if (normalA === normalB) return true;
+  const terms = (value: string) =>
+    new Set(value.split(" ").filter((word) => word.length > 2 && !questionStopWords.has(word)));
+  const aTerms = terms(normalA);
+  const bTerms = terms(normalB);
+  if (aTerms.size < 3 || bTerms.size < 3) return false;
+  const shared = [...aTerms].filter((word) => bTerms.has(word)).length;
+  return (
+    shared >= 4 &&
+    (shared / Math.max(aTerms.size, bTerms.size) >= 0.7 ||
+      shared / Math.min(aTerms.size, bTerms.size) >= 0.9)
+  );
+}
 export function validateAiOutput(value: unknown, input: AiInput): AiOutput {
   const output = aiOutputSchema.parse(value);
-  const ids = output.questions.flatMap((q) => (q.libraryId ? [q.libraryId] : []));
-  const added = output.questions.filter((q) => q.libraryId === null);
+  const questions = [...output.topQuestions, ...output.ifTime];
+  if (questions.some((q) => !q.text.trim().endsWith("?")))
+    throw new Error("Only questions are permitted");
+  const ids = output.ifTime.flatMap((q) => (q.libraryId ? [q.libraryId] : []));
   if (
-    ids.length < 8 ||
-    ids.length > 12 ||
     new Set(ids).size !== ids.length ||
-    added.length > 3 ||
     ids.some((id) => !input.libraryQuestions.some((q) => q.id === id))
   )
     throw new Error("Invalid library selection");
-  if (output.questions.some((q) => q.source !== (q.libraryId === null ? "ai" : "library")))
-    throw new Error("Invalid question source");
-  if (output.questions.some((q) => !q.text.trim().endsWith("?")))
-    throw new Error("Only questions are permitted");
+  for (let index = 0; index < questions.length; index += 1) {
+    for (let other = index + 1; other < questions.length; other += 1) {
+      if (duplicateByMeaning(questions[index]?.text ?? "", questions[other]?.text ?? ""))
+        throw new Error("Questions must not repeat the same meaning");
+    }
+  }
   return output;
 }
 export function urgentNote(
   input: Pick<AiInput, "statusNote" | "worries" | "country">,
 ): string | null {
+  const concern = [input.statusNote, ...(input.worries ?? [])].join(" ");
+  const emergency =
+    /chest pain|trouble breathing|difficulty breathing|sudden weakness|confusion|suicid(?:al|e)|kill myself/i.test(
+      concern,
+    );
+  const emergencySuffix = input.country?.toLowerCase() === "india" ? " (112 in India)" : "";
+  if (emergency)
+    return `These symptoms can need urgent care: chest pain, trouble breathing, sudden weakness, confusion or thoughts of self-harm. Contact your doctor or emergency services now${emergencySuffix}. Do not wait for this question list.`;
   if (
-    !/chest pain|trouble breathing|difficulty breathing|sudden weakness|confusion|suicid(?:al|e)|kill myself/i.test(
-      [input.statusNote, ...(input.worries ?? [])].join(" "),
+    /blood glucose|blood sugar|\bglucose\b/i.test(concern) &&
+    /high|low|raised|elevated|abnormal|\d{2,3}\s*[-–]\s*\d{2,3}/i.test(concern)
+  )
+    return `Your note mentions an abnormal blood glucose reading. Contact your treating team soon rather than waiting for a routine visit. Seek urgent care now${emergencySuffix} for confusion, fainting, persistent vomiting, deep or rapid breathing, or severe weakness.`;
+  if (
+    /\b(?:abnormal|high|low|fever|bleeding|vomiting|severe|sudden|worsening)\b/i.test(
+      input.statusNote ?? "",
     )
   )
-    return null;
-  return `Please contact your doctor or emergency services now${input.country?.toLowerCase() === "india" ? " (112 in India)" : ""}. Do not wait for this question list.`;
+    return `Your note mentions a new or abnormal health concern. Contact your treating team soon rather than waiting for a routine visit. Seek urgent care now${emergencySuffix} for severe or rapidly worsening symptoms, fainting, confusion, chest pain or trouble breathing.`;
+  return null;
 }
 export function asVisitQuestions(output: AiOutput): VisitQuestion[] {
-  return output.questions.map((q) => ({
-    id: q.libraryId ?? `ai-${crypto.randomUUID()}`,
-    text: q.text,
-    theme: q.theme,
-    whyAsk: q.whyAsk,
-    source: q.libraryId && libraryQuestion(q.libraryId)?.text !== q.text ? "ai" : q.source,
-    notCovered: false,
-    starred: false,
-    answer: "",
-  }));
+  const top = output.topQuestions.map(
+    (question): VisitQuestion => ({
+      id: `ai-${crypto.randomUUID()}`,
+      text: question.text,
+      theme: "Main concern",
+      whyNow: question.whyNow,
+      audience: question.audience,
+      source: "ai",
+      notCovered: false,
+      starred: false,
+      answer: "",
+    }),
+  );
+  const supplements = output.ifTime.map((question): VisitQuestion => {
+    const library = question.libraryId ? libraryQuestion(question.libraryId) : undefined;
+    const exactLibrary = library?.text === question.text ? library : undefined;
+    return {
+      id: exactLibrary?.id ?? `ai-${crypto.randomUUID()}`,
+      text: question.text,
+      theme: "If there is time",
+      whyNow: question.whyNow,
+      audience: question.audience,
+      source: exactLibrary ? "library" : "ai",
+      notCovered: false,
+      starred: false,
+      answer: "",
+    };
+  });
+  return [...top, ...supplements];
+}
+export function aiUnavailableReason(status: number): string {
+  if (status === 429) return "daily limit reached";
+  if (status === 401 || status === 403) return "provider authentication failed";
+  if (status === 402) return "provider billing needs attention";
+  if (status === 404) return "AI model unavailable";
+  if (status === 408 || status === 504) return "provider timed out";
+  if (status === 502) return "AI returned an unusable answer";
+  if (status === 503) return "AI service unavailable";
+  return `AI service error ${status}`;
 }
 export async function withLibraryFallback<T>(
   call: () => Promise<T>,
-  fallback: T,
+  fallback: (reason: string) => T,
   timeoutMs = 15_000,
 ): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -205,11 +324,22 @@ export async function withLibraryFallback<T>(
     return await Promise.race([
       call(),
       new Promise<T>((resolve) => {
-        timer = setTimeout(() => resolve(fallback), timeoutMs);
+        timer = setTimeout(() => {
+          console.error("AI Coach request failed", { code: "timeout" });
+          resolve(fallback("request timed out"));
+        }, timeoutMs);
       }),
     ]);
-  } catch {
-    return fallback;
+  } catch (error: unknown) {
+    const code =
+      typeof error === "object" &&
+      error !== null &&
+      "status" in error &&
+      typeof error.status === "number"
+        ? error.status
+        : "request-failed";
+    console.error("AI Coach request failed", { code });
+    return fallback(typeof code === "number" ? aiUnavailableReason(code) : "request failed");
   } finally {
     if (timer) clearTimeout(timer);
   }

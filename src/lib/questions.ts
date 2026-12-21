@@ -8,6 +8,7 @@ export const VISIT_TYPES = [
   "Treatment change",
   "Routine follow-up",
   "Test results",
+  "New symptom / problem",
 ] as const;
 
 export const WORRY_OPTIONS = [
@@ -87,7 +88,12 @@ export function buildQuestionList(input: {
     })),
   ];
   const ranked = candidates
-    .filter(({ question }) => question.visitTypes.includes(input.visitType))
+    .filter(
+      ({ question }) =>
+        question.visitTypes.includes(input.visitType) ||
+        (input.visitType === "New symptom / problem" &&
+          question.visitTypes.includes("Routine follow-up")),
+    )
     .sort((a, b) => {
       const aWorry = input.worries.includes(a.question.theme) ? 1 : 0;
       const bWorry = input.worries.includes(b.question.theme) ? 1 : 0;

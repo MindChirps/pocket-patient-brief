@@ -1,7 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   aiInputSchema,
+  aiOutputSchema,
+  aiUnavailableReason,
+  asVisitQuestions,
   defaultConsent,
+  inferVisitType,
   makeAiInput,
   scrubText,
   validateAiOutput,
@@ -16,17 +20,34 @@ const setup = {
   situation: "Considering a second opinion",
   visitType: "Second opinion",
   worries: ["Cost & insurance"],
+  doctorSpecialty: "Urology",
 };
 const input = () => makeAiInput(emptyData(), setup, defaultConsent());
 const validOutput = () => ({
-  questions: libraryCandidates("MIBC")
-    .slice(0, 8)
+  topQuestions: [
+    {
+      text: "What would a second opinion change about my current treatment plan?",
+      audience: "doctor",
+      whyNow: "I am considering a second opinion before deciding on treatment.",
+    },
+    {
+      text: "Which records should I bring for a second opinion?",
+      audience: "nurse",
+      whyNow: "The main concern is making the second opinion useful.",
+    },
+    {
+      text: "How soon should I arrange the second opinion?",
+      audience: "doctor",
+      whyNow: "The timing of my treatment decision is why I seek another opinion now.",
+    },
+  ],
+  ifTime: libraryCandidates("MIBC")
+    .slice(0, 2)
     .map((q) => ({
       libraryId: q.id,
       text: q.text,
-      theme: q.theme,
-      whyAsk: q.whyAsk,
-      source: "library",
+      audience: "doctor",
+      whyNow: "This supplements my main concern about a second opinion.",
     })),
   redFlagNote: null,
 });
@@ -61,12 +82,12 @@ describe("Step 4 consent and privacy", () => {
       ),
     ).toBe(true);
   });
-  it("removes email, phone, numerical and written dates, and runs of 6+ digits", () => {
+  it("removes identifiers but preserves lab values and medicine strengths", () => {
     expect(
       scrubText(
-        "Mail a@example.com call +91 98765 43210 on 09/12/2026 or 9 December 2026; code 123456. 40mg",
+        "Mail a@example.com call +91 98765 43210 on 09/12/2026 or 9 December 2026; code 123456. Glucose 200-230, 40mg",
       ),
-    ).toBe("Mail call on or ; code . 40mg");
+    ).toBe("Mail call on or ; code . Glucose 200-230, 40mg");
   });
   it("removes known patient, doctor and hospital names from approved free text", () => {
     const data = emptyData();
@@ -84,6 +105,63 @@ describe("Step 4 consent and privacy", () => {
     );
     expect(payload.statusNote).toBe("saw at");
   });
+  it("adds specialty, procedure names, current treatment and visit purpose without notes or doses", () => {
+    const data = emptyData();
+    data.conditions.push({
+      id: "condition-id",
+      name: "Bladder Cancer",
+      status: "active",
+      notes: "Chemotherapy, cycle 2",
+    });
+    data.medications.push({
+      id: "medicine-id",
+      brandName: "Private brand",
+      genericName: "Private generic",
+      dose: "200mg",
+      frequency: "daily",
+      reason: "Chemotherapy",
+      type: "prescription",
+    });
+    data.procedures.push({
+      id: "procedure-id",
+      name: "TURBT",
+      year: "2025",
+      notes: "Private procedure note",
+    });
+    const payload = makeAiInput(
+      data,
+      {
+        ...setup,
+        condition: "Bladder Cancer",
+        situation: "Blood glucose random high since 2nd chemo cycle, 200-230. What to do",
+      },
+      defaultConsent(),
+    );
+    expect(payload).toMatchObject({
+      doctorSpecialty: "Urology",
+      procedures: ["TURBT"],
+      currentTreatment: "Chemotherapy, cycle 2; Chemotherapy",
+      visitPurpose: "Cost & insurance",
+      statusNote: "Blood glucose random high since 2nd chemo cycle, 200-230. What to do",
+    });
+    expect(JSON.stringify(payload)).not.toContain("Private procedure note");
+    expect(JSON.stringify(payload)).not.toContain("200mg");
+    expect(JSON.stringify(payload)).not.toContain("Private generic");
+  });
+  it("can independently withhold every richer context field", () => {
+    const consent = {
+      ...defaultConsent(),
+      doctorSpecialty: false,
+      procedures: false,
+      currentTreatment: false,
+      visitPurpose: false,
+    };
+    const payload = makeAiInput(emptyData(), setup, consent);
+    expect(payload).not.toHaveProperty("doctorSpecialty");
+    expect(payload).not.toHaveProperty("procedures");
+    expect(payload).not.toHaveProperty("currentTreatment");
+    expect(payload).not.toHaveProperty("visitPurpose");
+  });
   it("rejects any unknown top-level or nested library keys", () => {
     expect(aiInputSchema.safeParse({ ...input(), doctorName: "No" }).success).toBe(false);
     const payload = input();
@@ -100,6 +178,8 @@ describe("Step 4 consent and privacy", () => {
   it.each([
     ["condition", 100],
     ["statusNote", 200],
+    ["currentTreatment", 200],
+    ["visitPurpose", 300],
   ])("limits %s to %i characters", (key, length) => {
     expect(aiInputSchema.safeParse({ ...input(), [key]: "a".repeat(Number(length)) }).success).toBe(
       true,
@@ -111,6 +191,7 @@ describe("Step 4 consent and privacy", () => {
   it.each([
     ["otherConditions", 10],
     ["medications", 20],
+    ["procedures", 10],
   ])("limits %s to %i entries", (key, length) => {
     expect(
       aiInputSchema.safeParse({ ...input(), [key]: Array(Number(length)).fill("name") }).success,
@@ -126,79 +207,87 @@ describe("Step 4 consent and privacy", () => {
     expect(aiInputSchema.safeParse({ libraryQuestions: Array(61).fill(q) }).success).toBe(false);
   });
 });
-describe("Step 4 output and fallback", () => {
-  it("permits 8–12 library selections and at most 3 new questions", () => {
-    expect(validateAiOutput(validOutput(), input()).questions).toHaveLength(8);
-    const newQuestion = {
-      libraryId: null,
-      text: "Could support at home help?",
-      theme: "Daily living",
-      whyAsk: "Discuss support",
-      source: "ai",
-    };
+describe("concern-first output", () => {
+  it("requires exactly three top questions and allows no library supplements", () => {
+    expect(validateAiOutput({ ...validOutput(), ifTime: [] }, input()).topQuestions).toHaveLength(3);
+    expect(() =>
+      validateAiOutput(
+        { ...validOutput(), topQuestions: validOutput().topQuestions.slice(0, 2) },
+        input(),
+      ),
+    ).toThrow();
     expect(
-      validateAiOutput(
-        {
-          ...validOutput(),
-          questions: [...validOutput().questions, ...Array(3).fill(newQuestion)],
-        },
-        input(),
-      ).questions,
-    ).toHaveLength(11);
-    expect(() =>
-      validateAiOutput(
-        {
-          ...validOutput(),
-          questions: [...validOutput().questions, ...Array(4).fill(newQuestion)],
-        },
-        input(),
-      ),
-    ).toThrow();
-    expect(() =>
-      validateAiOutput(
-        { ...validOutput(), questions: validOutput().questions.slice(0, 7) },
-        input(),
-      ),
-    ).toThrow();
-    const thirteen = libraryCandidates("MIBC")
-      .slice(0, 13)
-      .map((q) => ({
-        libraryId: q.id,
-        text: q.text,
-        theme: q.theme,
-        whyAsk: q.whyAsk,
-        source: "library",
-      }));
-    expect(() => validateAiOutput({ questions: thirteen, redFlagNote: null }, input())).toThrow();
+      aiOutputSchema.safeParse({
+        ...validOutput(),
+        ifTime: Array(6).fill(validOutput().ifTime[0]),
+      }).success,
+    ).toBe(false);
   });
-  it("rejects unknown IDs, duplicates, incorrect source and advice statements", () => {
-    for (const change of [
-      { libraryId: "unknown" },
-      { source: "ai" },
-      { text: "Take two tablets." },
-    ]) {
-      const output = validOutput();
-      const first = output.questions[0];
-      if (!first) throw new Error("Missing fixture");
-      output.questions[0] = { ...first, ...change };
-      expect(() => validateAiOutput(output, input())).toThrow();
-    }
-    const output = validOutput();
-    const first = output.questions[0];
-    if (!first) throw new Error("Missing fixture");
-    output.questions[1] = first;
-    expect(() => validateAiOutput(output, input())).toThrow();
+  it("requires an approved audience and a non-empty whyNow on every question", () => {
+    const wrongAudience = validOutput();
+    wrongAudience.topQuestions[0]!.audience = "family";
+    expect(aiOutputSchema.safeParse(wrongAudience).success).toBe(false);
+    const missingReason = validOutput();
+    missingReason.topQuestions[0]!.whyNow = " ";
+    expect(aiOutputSchema.safeParse(missingReason).success).toBe(false);
+    expect(aiOutputSchema.safeParse(validOutput()).success).toBe(true);
   });
-  it("returns the library on errors including 429", async () => {
-    expect(await withLibraryFallback(() => Promise.reject(new Error("429")), "library")).toBe(
-      "library",
+  it("rejects unknown library IDs, advice statements and questions with the same meaning", () => {
+    const unknown = validOutput();
+    unknown.ifTime[0]!.libraryId = "unknown";
+    expect(() => validateAiOutput(unknown, input())).toThrow();
+    const advice = validOutput();
+    advice.topQuestions[0]!.text = "Take two tablets.";
+    expect(() => validateAiOutput(advice, input())).toThrow();
+    const repeated = validOutput();
+    repeated.topQuestions[1] = {
+      text: "What changes to my current treatment plan could a second opinion bring?",
+      audience: "doctor",
+      whyNow: "This repeats the treatment-plan second-opinion concern.",
+    };
+    expect(() => validateAiOutput(repeated, input())).toThrow();
+  });
+  it("keeps top questions AI-authored and marks exact library supplements", () => {
+    vi.stubGlobal("crypto", { randomUUID: vi.fn(() => "test-uuid") });
+    const questions = asVisitQuestions(validOutput());
+    expect(questions.slice(0, 3).every((question) => question.source === "ai")).toBe(true);
+    expect(questions.slice(0, 3).every((question) => question.theme === "Main concern")).toBe(true);
+    expect(questions[3]?.source).toBe("library");
+    expect(questions[0]?.whyNow).toContain("second opinion");
+    vi.unstubAllGlobals();
+  });
+  it("changes a routine visit to a new problem for a new abnormal reading", () => {
+    expect(
+      inferVisitType(
+        "Routine follow-up",
+        "Blood glucose random high since 2nd chemo cycle, 200-230. What to do",
+      ),
+    ).toBe("New symptom / problem");
+    expect(inferVisitType("Routine follow-up", "Usual medication review")).toBe(
+      "Routine follow-up",
     );
+  });
+});
+describe("fallback and urgent warnings", () => {
+  it("returns a reason on errors including 429", async () => {
+    const error = Object.assign(new Error("private response body"), { status: 429 });
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(
+      await withLibraryFallback(
+        () => Promise.reject(error),
+        (reason) => reason,
+      ),
+    ).toBe("daily limit reached");
+    expect(log).toHaveBeenCalledWith("AI Coach request failed", { code: 429 });
+    expect(JSON.stringify(log.mock.calls)).not.toContain("private response body");
+    log.mockRestore();
   });
   it("falls back after 15 seconds and ignores a late result", async () => {
     vi.useFakeTimers();
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
     const pending = withLibraryFallback(
       () => new Promise<string>((resolve) => setTimeout(() => resolve("late"), 20_000)),
-      "library",
+      (reason) => reason,
     );
     await vi.advanceTimersByTimeAsync(14_999);
     let completed = false;
@@ -208,8 +297,15 @@ describe("Step 4 output and fallback", () => {
     await Promise.resolve();
     expect(completed).toBe(false);
     await vi.advanceTimersByTimeAsync(1);
-    expect(await pending).toBe("library");
+    expect(await pending).toBe("request timed out");
+    expect(log).toHaveBeenCalledWith("AI Coach request failed", { code: "timeout" });
+    log.mockRestore();
     vi.useRealTimers();
+  });
+  it("maps provider failures to short visible reasons", () => {
+    expect(aiUnavailableReason(401)).toBe("provider authentication failed");
+    expect(aiUnavailableReason(429)).toBe("daily limit reached");
+    expect(aiUnavailableReason(502)).toBe("AI returned an unusable answer");
   });
   it.each(["chest pain", "trouble breathing", "sudden weakness", "confusion", "suicidal thoughts"])(
     "warns about %s and includes 112 in India",
@@ -217,6 +313,15 @@ describe("Step 4 output and fallback", () => {
       expect(urgentNote({ country: "India", statusNote: symptom })).toContain("112 in India");
     },
   );
+  it("gives urgent symptoms and prompt-team advice for an abnormal glucose reading", () => {
+    const note = urgentNote({
+      country: "India",
+      statusNote: "Blood glucose random high since 2nd chemo cycle, 200-230. What to do",
+    });
+    expect(note).toContain("Contact your treating team soon");
+    expect(note).toContain("confusion, fainting, persistent vomiting");
+    expect(note).toContain("112 in India");
+  });
 });
 describe("anonymous feedback", () => {
   const feedback = {
@@ -232,5 +337,10 @@ describe("anonymous feedback", () => {
   });
   it("rejects health record IDs or extra fields", () => {
     expect(feedbackSchema.safeParse({ ...feedback, visitId: "private" }).success).toBe(false);
+  });
+  it("accepts the automatically assigned new-problem visit type", () => {
+    expect(
+      feedbackSchema.safeParse({ ...feedback, visit_type: "New symptom / problem" }).success,
+    ).toBe(true);
   });
 });

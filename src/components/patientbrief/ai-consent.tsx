@@ -1,7 +1,13 @@
 import { useState } from "react";
 import { ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { CONSENT_FIELDS, defaultConsent, makeAiInput, type Consent } from "@/lib/ai-coach";
+import {
+  CONSENT_FIELDS,
+  defaultConsent,
+  makeAiInput,
+  type CoachSetup,
+  type Consent,
+} from "@/lib/ai-coach";
 import type { PatientData } from "@/lib/models";
 
 export function AiConsent({
@@ -12,7 +18,7 @@ export function AiConsent({
   onSkip,
 }: {
   data: PatientData;
-  setup: { condition: string; situation: string; visitType: string; worries: string[] };
+  setup: CoachSetup;
   busy: boolean;
   onApprove: (consent: Consent) => void;
   onSkip: () => void;

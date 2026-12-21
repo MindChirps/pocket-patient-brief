@@ -106,15 +106,16 @@ function QuestionListPage() {
           <div className="flex-1">
             <p className="question-text">{question.text}</p>
             <div className="flex flex-wrap gap-2 mt-2 no-print">
+              {question.audience && <span className="status-pill">For {question.audience}</span>}
               {library?.status === "reviewed" && (
                 <span className="status-pill">Community-reviewed</span>
               )}
               {question.source === "ai" && <span className="status-pill">Suggested</span>}
             </div>
-            {question.whyAsk && (
-              <details className="why-ask no-print">
-                <summary>Why ask this</summary>
-                <p>{question.whyAsk}</p>
+            {(question.whyNow || question.whyAsk) && (
+              <details className="why-ask no-print" open={Boolean(question.whyNow)}>
+                <summary>{question.whyNow ? "Why this now" : "Why ask this"}</summary>
+                <p>{question.whyNow ?? question.whyAsk}</p>
               </details>
             )}
           </div>
@@ -184,7 +185,16 @@ function QuestionListPage() {
             {visitDoctor(data, visit)} · {visitDate(visit.date)} · {visit.visitType}
           </p>
         </div>
-        <span className="status-pill">{visit.questions.length} questions</span>
+        <div className="flex flex-wrap justify-end gap-2">
+          <span className="status-pill" data-testid="question-list-source">
+            {visit.aiStatus === "ai"
+              ? "AI-tailored questions"
+              : visit.aiStatus === "skipped"
+                ? "Library questions (AI not used)"
+                : `Library questions${visit.aiUnavailableReason ? ` (AI unavailable: ${visit.aiUnavailableReason})` : ""}`}
+          </span>
+          <span className="status-pill">{visit.questions.length} questions</span>
+        </div>
       </div>
       <div className="no-print flex flex-wrap gap-3 mb-7">
         <Button onClick={() => window.print()}>
