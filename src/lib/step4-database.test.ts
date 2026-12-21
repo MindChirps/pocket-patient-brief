@@ -116,7 +116,7 @@ describe.skipIf(
     expect(result.data).toEqual({
       used_in_visit: true,
       covered_something_new: true,
-      visit_type: "Second opinion",
+      visit_type: "New symptom / problem",
       app_version: "1.0.0",
     });
   }, 15000);

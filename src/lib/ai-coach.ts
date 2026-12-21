@@ -230,8 +230,32 @@ function duplicateByMeaning(a: string, b: string): boolean {
       shared / Math.min(aTerms.size, bTerms.size) >= 0.9)
   );
 }
+function concernOutsideSpecialty(input: AiInput): boolean {
+  const specialty = (input.doctorSpecialty ?? "").toLowerCase();
+  if (!specialty) return false;
+  const concern = `${input.statusNote ?? ""} ${input.condition ?? ""}`.toLowerCase();
+  if (/blood glucose|blood sugar|\bglucose\b|\bdiabet/.test(concern))
+    return !/endocrin|diabet|internal medicine|general|family|primary care/.test(specialty);
+  if (/bladder|urothelial|urinary|stoma/.test(concern))
+    return !/uro|oncol|cancer|general|internal medicine|family|primary care/.test(specialty);
+  return false;
+}
 export function validateAiOutput(value: unknown, input: AiInput): AiOutput {
   const output = aiOutputSchema.parse(value);
+  const hasOwnershipQuestion = output.topQuestions.some(
+    (question) =>
+      /who should manage|which specialist|which clinician|who should i (?:see|contact)/i.test(
+        question.text,
+      ) && /how soon|when should/i.test(question.text),
+  );
+  if (concernOutsideSpecialty(input) && !hasOwnershipQuestion) {
+    const glucose = /blood glucose|blood sugar|\bglucose\b/i.test(input.statusNote ?? "");
+    output.topQuestions[2] = {
+      text: `Who should manage ${glucose ? "these blood glucose readings" : "this main concern"}, and how soon should I contact them?`,
+      audience: "doctor",
+      whyNow: `The main concern may be outside ${input.doctorSpecialty}'s usual scope, so the right clinician and response time need to be clear.`,
+    };
+  }
   const questions = [...output.topQuestions, ...output.ifTime];
   if (questions.some((q) => !q.text.trim().endsWith("?")))
     throw new Error("Only questions are permitted");

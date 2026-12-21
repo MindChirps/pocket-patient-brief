@@ -34,4 +34,6 @@
 - [x] Verify privacy, limits, fallbacks and the complete visit flow — 69 tests pass; real database access restrictions and atomic 20-call limit verified; browser consent, library fallback, feedback and reload persistence verified at 614px and 390px; no paid OpenAI call made
 - [x] Show the exact synthetic sample request body — captured request and decoded approved payload saved in Files
 - [x] Make the existing Supabase LLM_API_KEY available to the app server; Supabase Edge Function secrets are not shared with this runtime
-- [ ] Paid OpenAI end-to-end call and published-IP verification await user go-ahead and publishing; no paid test call was made after the skipped question
+- [x] Concern-first Coach repair: three main questions, up to five supplements, richer consent, visible AI status, new-problem visit type and one footer disclaimer; 83 tests and browser fallback checks pass
+- [x] Run the supplied glucose/chemotherapy case through the real OpenAI call — succeeded with three glucose-focused questions, audiences, whyNow explanations, cross-specialty ownership and urgent warning
+- [ ] Published-IP verification awaits publishing

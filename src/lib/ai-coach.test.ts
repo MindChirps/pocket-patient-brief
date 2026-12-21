@@ -12,6 +12,7 @@ import {
   urgentNote,
   withLibraryFallback,
   feedbackSchema,
+  type AiOutput,
 } from "./ai-coach";
 import { emptyData } from "./models";
 import { libraryCandidates } from "./questions";
@@ -23,7 +24,7 @@ const setup = {
   doctorSpecialty: "Urology",
 };
 const input = () => makeAiInput(emptyData(), setup, defaultConsent());
-const validOutput = () => ({
+const validOutput = (): AiOutput => ({
   topQuestions: [
     {
       text: "What would a second opinion change about my current treatment plan?",
@@ -224,8 +225,11 @@ describe("concern-first output", () => {
     ).toBe(false);
   });
   it("requires an approved audience and a non-empty whyNow on every question", () => {
-    const wrongAudience = validOutput();
-    wrongAudience.topQuestions[0]!.audience = "family";
+    const valid = validOutput();
+    const wrongAudience = {
+      ...valid,
+      topQuestions: [{ ...valid.topQuestions[0]!, audience: "family" }, ...valid.topQuestions.slice(1)],
+    };
     expect(aiOutputSchema.safeParse(wrongAudience).success).toBe(false);
     const missingReason = validOutput();
     missingReason.topQuestions[0]!.whyNow = " ";
@@ -246,6 +250,28 @@ describe("concern-first output", () => {
       whyNow: "This repeats the treatment-plan second-opinion concern.",
     };
     expect(() => validateAiOutput(repeated, input())).toThrow();
+  });
+  it("adds a who-and-how-soon question when glucose is outside the doctor's specialty", () => {
+    const outsideInput = makeAiInput(
+      emptyData(),
+      {
+        condition: "Bladder Cancer",
+        situation: "Blood glucose random high since 2nd chemo cycle, 200-230. What to do",
+        visitType: "New symptom / problem",
+        worries: [],
+        doctorSpecialty: "Gastroenterologist",
+      },
+      defaultConsent(),
+    );
+    const checked = validateAiOutput(validOutput(), outsideInput);
+    expect(checked.topQuestions[2]?.text).toBe(
+      "Who should manage these blood glucose readings, and how soon should I contact them?",
+    );
+    expect(checked.topQuestions[2]?.whyNow).toContain("Gastroenterologist");
+    const diabetesInput = { ...outsideInput, doctorSpecialty: "Endocrinology" };
+    expect(validateAiOutput(validOutput(), diabetesInput).topQuestions[2]?.text).toBe(
+      validOutput().topQuestions[2]?.text,
+    );
   });
   it("keeps top questions AI-authored and marks exact library supplements", () => {
     vi.stubGlobal("crypto", { randomUUID: vi.fn(() => "test-uuid") });
