@@ -243,7 +243,17 @@ function IntakePage() {
                 <span className="text-base">I'm filling this in for a family member</span>
                 <Switch
                   checked={p.isCaregiver}
-                  onCheckedChange={(isCaregiver) => setProfile({ isCaregiver })}
+                  onCheckedChange={(isCaregiver) =>
+                    update((current) => {
+                      const profile = { ...current.profile, isCaregiver };
+                      if (isCaregiver) {
+                        if (profile.relationToPatient === "self") delete profile.relationToPatient;
+                      } else {
+                        profile.relationToPatient = "self";
+                      }
+                      return { ...current, profile };
+                    })
+                  }
                   aria-label="I'm filling this in for a family member"
                   className="h-8 w-14"
                 />
@@ -286,6 +296,30 @@ function IntakePage() {
                   value={p.abhaNumber || ""}
                   onChange={(abhaNumber) => setProfile({ abhaNumber })}
                 />
+                {p.isCaregiver && (
+                  <Field
+                    label="Your relationship to the patient"
+                    hint="Optional. Used to phrase AI questions only with your permission."
+                    value={p.relationToPatient ?? ""}
+                    onChange={(value) =>
+                      update((current) => {
+                        const profile = { ...current.profile };
+                        if (value)
+                          profile.relationToPatient = value as NonNullable<
+                            Profile["relationToPatient"]
+                          >;
+                        else delete profile.relationToPatient;
+                        return { ...current, profile };
+                      })
+                    }
+                  >
+                    <option value="">Choose a relationship</option>
+                    <option value="father">Father</option>
+                    <option value="mother">Mother</option>
+                    <option value="spouse">Spouse</option>
+                    <option value="other family">Other family member</option>
+                  </Field>
+                )}
                 {p.isCaregiver && (
                   <Field
                     label="Your name (caregiver)"

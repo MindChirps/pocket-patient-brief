@@ -8,6 +8,7 @@ export const aiInputSchema = z.strictObject({
   sex: profileSchema.shape.sex.optional(),
   country: z.string().max(60).optional(),
   isCaregiver: z.boolean().optional(),
+  speakerRelation: profileSchema.shape.relationToPatient,
   doctorSpecialty: shortText.optional(),
   condition: shortText.optional(),
   statusNote: z.string().max(200).optional(),
@@ -29,6 +30,7 @@ export const CONSENT_FIELDS = [
   ["sex", "Sex"],
   ["country", "Country"],
   ["isCaregiver", "Family member or self"],
+  ["speakerRelation", "Relationship to patient"],
   ["doctorSpecialty", "Doctor specialty"],
   ["condition", "Condition"],
   ["statusNote", "Main concern / where things stand"],
@@ -48,6 +50,7 @@ export function defaultConsent(): Consent {
     sex: true,
     country: true,
     isCaregiver: true,
+    speakerRelation: true,
     doctorSpecialty: true,
     condition: true,
     statusNote: true,
@@ -144,11 +147,14 @@ export function makeAiInput(data: PatientData, setup: CoachSetup, consent: Conse
     .map((item) => privateText(item, 200))
     .filter((item) => treatmentPattern.test(item));
   const currentTreatment = [...new Set(treatmentNotes)].join("; ").slice(0, 200);
+  const speakerRelation =
+    data.profile.relationToPatient ?? (data.profile.isCaregiver ? undefined : "self");
   return aiInputSchema.parse({
     ...(consent.ageRange ? { ageRange: data.profile.ageRange } : {}),
     ...(consent.sex ? { sex: data.profile.sex } : {}),
     ...(consent.country ? { country: privateText(data.profile.country, 60) } : {}),
     ...(consent.isCaregiver ? { isCaregiver: data.profile.isCaregiver } : {}),
+    ...(consent.speakerRelation && speakerRelation ? { speakerRelation } : {}),
     ...(consent.doctorSpecialty
       ? { doctorSpecialty: privateText(setup.doctorSpecialty ?? "") }
       : {}),
@@ -191,7 +197,7 @@ export function makeAiInput(data: PatientData, setup: CoachSetup, consent: Conse
 }
 const generatedQuestionSchema = z.strictObject({
   text: z.string().trim().min(5).max(500),
-  audience: z.enum(["doctor", "nurse", "billing", "pharmacist"]),
+  audience: z.literal("doctor"),
   whyNow: z.string().trim().min(1).max(500),
 });
 const supplementQuestionSchema = z.strictObject({
@@ -202,7 +208,8 @@ const supplementQuestionSchema = z.strictObject({
 });
 export const aiOutputSchema = z.strictObject({
   topQuestions: z.array(generatedQuestionSchema).length(3),
-  ifTime: z.array(supplementQuestionSchema).max(5),
+  ifTime: z.array(supplementQuestionSchema).min(2).max(5),
+  bringList: z.array(z.string().trim().min(1).max(100)).max(3),
   redFlagNote: z.string().min(1).max(400).nullable(),
 });
 export type AiOutput = z.infer<typeof aiOutputSchema>;
@@ -242,19 +249,26 @@ function concernOutsideSpecialty(input: AiInput): boolean {
 }
 export function validateAiOutput(value: unknown, input: AiInput): AiOutput {
   const output = aiOutputSchema.parse(value);
-  const hasOwnershipQuestion = output.topQuestions.some(
+  const outsideSpecialty = concernOutsideSpecialty(input);
+  const ownershipIndex = output.topQuestions.findIndex(
     (question) =>
-      /who should manage|which specialist|which clinician|who should i (?:see|contact)/i.test(
+      /who should manage|which specialist|which clinician|who should (?:i|we) (?:see|contact)/i.test(
         question.text,
       ) && /how soon|when should/i.test(question.text),
   );
-  if (concernOutsideSpecialty(input) && !hasOwnershipQuestion) {
+  if ((outsideSpecialty || output.redFlagNote || urgentNote(input)) && ownershipIndex !== 0) {
     const glucose = /blood glucose|blood sugar|\bglucose\b/i.test(input.statusNote ?? "");
-    output.topQuestions[2] = {
-      text: `Who should manage ${glucose ? "these blood glucose readings" : "this main concern"}, and how soon should I contact them?`,
-      audience: "doctor",
-      whyNow: `The main concern may be outside ${input.doctorSpecialty}'s usual scope, so the right clinician and response time need to be clear.`,
+    const ownership = output.topQuestions[ownershipIndex] ?? {
+      text: `Who should manage ${glucose ? "these blood glucose readings" : "this main concern"}, and how soon should the treating team be contacted?`,
+      audience: "doctor" as const,
+      whyNow: outsideSpecialty
+        ? `This concern may need coordination beyond ${input.doctorSpecialty}, and the answer determines how quickly the treating team should respond.`
+        : "This concern may need faster assessment than a routine visit allows, and the answer identifies the right clinician.",
     };
+    output.topQuestions = [
+      ownership,
+      ...output.topQuestions.filter((_, index) => index !== ownershipIndex).slice(0, 2),
+    ];
   }
   const questions = [...output.topQuestions, ...output.ifTime];
   if (questions.some((q) => !q.text.trim().endsWith("?")))

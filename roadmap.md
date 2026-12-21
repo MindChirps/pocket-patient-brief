@@ -36,4 +36,5 @@
 - [x] Make the existing Supabase LLM_API_KEY available to the app server; Supabase Edge Function secrets are not shared with this runtime
 - [x] Concern-first Coach repair: three main questions, up to five supplements, richer consent, visible AI status, new-problem visit type and one footer disclaimer; 83 tests and browser fallback checks pass
 - [x] Run the supplied glucose/chemotherapy case through the real OpenAI call — succeeded with three glucose-focused questions, audiences, whyNow explanations, cross-specialty ownership and urgent warning
+- [x] Replace the Coach prompt, add consented relationship wording and persist/show up to three things to bring — 91 tests and desktop/mobile browser checks pass; no paid OpenAI call made
 - [ ] Published-IP verification awaits publishing

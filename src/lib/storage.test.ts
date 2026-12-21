@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { emptyData, completion, needsBackup, dataSchema } from "./models";
 import { getData, setData, migrate, STORAGE_KEY } from "./storage";
 import { briefText, formatDate } from "./brief";
+import { questionListText, visitSummaryText } from "./visits";
 let contents = new Map<string, string>();
 const memoryStorage = {
   getItem: (key: string) => contents.get(key) ?? null,
@@ -90,6 +91,32 @@ describe("PatientBrief local records", () => {
   });
   it("formats dates DD/MM/YYYY", () => {
     expect(formatDate(new Date(2026, 10, 30))).toBe("30/11/2026");
+  });
+  it("keeps up to three things to bring in saved visits and plain-text sharing", () => {
+    const d = emptyData();
+    d.visits.push({
+      id: "visit-1",
+      date: "2026-12-21",
+      visitType: "Routine follow-up",
+      goalsForVisit: [],
+      questions: [],
+      bringList: ["Latest reports", "All medicine strips", "Sugar readings with times"],
+      completed: false,
+    });
+    expect(setData(d)).toBe(true);
+    expect(getData().visits[0]?.bringList).toHaveLength(3);
+    expect(questionListText(d, d.visits[0]!, "https://patientbrief.example")).toContain(
+      "THINGS TO BRING\n- Latest reports\n- All medicine strips\n- Sugar readings with times",
+    );
+    expect(visitSummaryText(d, d.visits[0]!, "https://patientbrief.example")).toContain(
+      "THINGS TO BRING",
+    );
+    expect(
+      dataSchema.safeParse({
+        ...d,
+        visits: [{ ...d.visits[0]!, bringList: ["a", "b", "c", "d"] }],
+      }).success,
+    ).toBe(false);
   });
   it("shares the full medicine list and medical disclaimer", () => {
     const d = emptyData();

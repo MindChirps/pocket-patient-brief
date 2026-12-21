@@ -54,9 +54,19 @@ export function AiConsent({
                     ? data.profile.isCaregiver
                       ? "Family member"
                       : "Self"
-                    : Array.isArray(preview[key])
-                      ? preview[key]?.join(", ") || "None recorded"
-                      : String(preview[key] || "Not recorded")}
+                    : key === "speakerRelation"
+                      ? preview.speakerRelation
+                        ? {
+                            self: "Self",
+                            father: "Father",
+                            mother: "Mother",
+                            spouse: "Spouse",
+                            "other family": "Other family member",
+                          }[preview.speakerRelation]
+                        : "Not recorded"
+                      : Array.isArray(preview[key])
+                        ? preview[key]?.join(", ") || "None recorded"
+                        : String(preview[key] || "Not recorded")}
               </span>
             </span>
           </label>

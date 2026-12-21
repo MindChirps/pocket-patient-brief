@@ -252,6 +252,17 @@ function QuestionListPage() {
           {visit.situation && <p className="mt-2">Where things stand: {visit.situation}</p>}
         </header>
 
+        {visit.bringList && visit.bringList.length > 0 && (
+          <section className="paper-section" aria-labelledby="bring-list-title">
+            <h2 id="bring-list-title">Things to bring</h2>
+            <ul className="list-disc pl-6">
+              {visit.bringList.map((item) => (
+                <li key={item}>{item}</li>
+              ))}
+            </ul>
+          </section>
+        )}
+
         {starred.length > 0 && (
           <section className="paper-section" aria-labelledby="starred-title">
             <h2 id="starred-title">Starred questions</h2>

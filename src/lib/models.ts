@@ -8,6 +8,7 @@ export const profileSchema = z.object({
   country: text.default("India"),
   abhaNumber: text.optional(),
   isCaregiver: z.boolean().default(true),
+  relationToPatient: z.enum(["self", "father", "mother", "spouse", "other family"]).optional(),
   caregiverName: text.optional(),
   emergencyContact: z.object({ name: text, relation: text, phone: text }),
 });
@@ -72,6 +73,7 @@ export const visitSchema = z.object({
   situation: text.optional(),
   goalsForVisit: z.array(text).max(3),
   questions: z.array(visitQuestionSchema),
+  bringList: z.array(text).max(3).optional(),
   summary: text.optional(),
   redFlagNote: text.nullable().optional(),
   aiStatus: z.enum(["ai", "library", "skipped"]).optional(),

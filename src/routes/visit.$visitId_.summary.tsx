@@ -101,6 +101,17 @@ function VisitSummaryPage() {
           {visit.situation && <p className="mt-2">Where things stand: {visit.situation}</p>}
         </header>
 
+        {visit.bringList && visit.bringList.length > 0 && (
+          <section className="paper-section" aria-labelledby="bring-list-title">
+            <h2 id="bring-list-title">Things to bring</h2>
+            <ul className="list-disc pl-6">
+              {visit.bringList.map((item) => (
+                <li key={item}>{item}</li>
+              ))}
+            </ul>
+          </section>
+        )}
+
         {uncovered.length > 0 && (
           <section className="follow-up-box paper-section" aria-labelledby="follow-up-title">
             <h2 id="follow-up-title">Follow up on these</h2>

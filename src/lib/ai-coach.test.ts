@@ -33,8 +33,8 @@ const validOutput = (): AiOutput => ({
     },
     {
       text: "Which records should I bring for a second opinion?",
-      audience: "nurse",
-      whyNow: "The main concern is making the second opinion useful.",
+      audience: "doctor",
+      whyNow: "The records let the doctor compare the current treatment with the proposed alternatives.",
     },
     {
       text: "How soon should I arrange the second opinion?",
@@ -50,6 +50,7 @@ const validOutput = (): AiOutput => ({
       audience: "doctor",
       whyNow: "This supplements my main concern about a second opinion.",
     })),
+  bringList: ["Latest reports", "All medicine strips"],
   redFlagNote: null,
 });
 describe("Step 4 consent and privacy", () => {
@@ -83,6 +84,17 @@ describe("Step 4 consent and privacy", () => {
       ),
     ).toBe(true);
   });
+  it.each(["self", "father", "mother", "spouse", "other family"] as const)(
+    "sends the approved %s relationship and respects its separate consent",
+    (relationToPatient) => {
+      const data = emptyData();
+      data.profile.relationToPatient = relationToPatient;
+      expect(makeAiInput(data, setup, defaultConsent()).speakerRelation).toBe(relationToPatient);
+      expect(
+        makeAiInput(data, setup, { ...defaultConsent(), speakerRelation: false }),
+      ).not.toHaveProperty("speakerRelation");
+    },
+  );
   it("removes identifiers but preserves lab values and medicine strengths", () => {
     expect(
       scrubText(
@@ -153,12 +165,14 @@ describe("Step 4 consent and privacy", () => {
     const consent = {
       ...defaultConsent(),
       doctorSpecialty: false,
+      speakerRelation: false,
       procedures: false,
       currentTreatment: false,
       visitPurpose: false,
     };
     const payload = makeAiInput(emptyData(), setup, consent);
     expect(payload).not.toHaveProperty("doctorSpecialty");
+    expect(payload).not.toHaveProperty("speakerRelation");
     expect(payload).not.toHaveProperty("procedures");
     expect(payload).not.toHaveProperty("currentTreatment");
     expect(payload).not.toHaveProperty("visitPurpose");
@@ -173,7 +187,7 @@ describe("Step 4 consent and privacy", () => {
       }).success,
     ).toBe(false);
   });
-  it.each(["ageRange", "sex", "visitType"])("rejects invalid %s enums", (key) => {
+  it.each(["ageRange", "sex", "visitType", "speakerRelation"])("rejects invalid %s enums", (key) => {
     expect(aiInputSchema.safeParse({ ...input(), [key]: "invalid" }).success).toBe(false);
   });
   it.each([
@@ -209,8 +223,9 @@ describe("Step 4 consent and privacy", () => {
   });
 });
 describe("concern-first output", () => {
-  it("requires exactly three top questions and allows no library supplements", () => {
-    expect(validateAiOutput({ ...validOutput(), ifTime: [] }, input()).topQuestions).toHaveLength(3);
+  it("requires exactly three top questions and two to five library supplements", () => {
+    expect(validateAiOutput(validOutput(), input()).topQuestions).toHaveLength(3);
+    expect(aiOutputSchema.safeParse({ ...validOutput(), ifTime: [] }).success).toBe(false);
     expect(() =>
       validateAiOutput(
         { ...validOutput(), topQuestions: validOutput().topQuestions.slice(0, 2) },
@@ -224,6 +239,13 @@ describe("concern-first output", () => {
       }).success,
     ).toBe(false);
   });
+  it("limits the bring list to three non-empty short strings during output validation", () => {
+    expect(validateAiOutput(validOutput(), input()).bringList).toHaveLength(2);
+    for (const bringList of [["", "Latest reports"], ["a".repeat(101)], Array(4).fill("Reports")]) {
+      expect(aiOutputSchema.safeParse({ ...validOutput(), bringList }).success).toBe(false);
+      expect(() => validateAiOutput({ ...validOutput(), bringList }, input())).toThrow();
+    }
+  });
   it("requires an approved audience and a non-empty whyNow on every question", () => {
     const valid = validOutput();
     const wrongAudience = {
@@ -231,6 +253,17 @@ describe("concern-first output", () => {
       topQuestions: [{ ...valid.topQuestions[0]!, audience: "family" }, ...valid.topQuestions.slice(1)],
     };
     expect(aiOutputSchema.safeParse(wrongAudience).success).toBe(false);
+    const nurseTopQuestion = {
+      ...validOutput(),
+      topQuestions: [
+        { ...validOutput().topQuestions[0]!, audience: "nurse" },
+        ...validOutput().topQuestions.slice(1),
+      ],
+    };
+    expect(aiOutputSchema.safeParse(nurseTopQuestion).success).toBe(false);
+    const nurseSupplement = validOutput();
+    nurseSupplement.ifTime[0]!.audience = "nurse";
+    expect(aiOutputSchema.safeParse(nurseSupplement).success).toBe(true);
     const missingReason = validOutput();
     missingReason.topQuestions[0]!.whyNow = " ";
     expect(aiOutputSchema.safeParse(missingReason).success).toBe(false);
@@ -251,7 +284,7 @@ describe("concern-first output", () => {
     };
     expect(() => validateAiOutput(repeated, input())).toThrow();
   });
-  it("adds a who-and-how-soon question when glucose is outside the doctor's specialty", () => {
+  it("puts a who-and-how-soon question first for an urgent or cross-specialty concern", () => {
     const outsideInput = makeAiInput(
       emptyData(),
       {
@@ -264,13 +297,13 @@ describe("concern-first output", () => {
       defaultConsent(),
     );
     const checked = validateAiOutput(validOutput(), outsideInput);
-    expect(checked.topQuestions[2]?.text).toBe(
-      "Who should manage these blood glucose readings, and how soon should I contact them?",
+    expect(checked.topQuestions[0]?.text).toBe(
+      "Who should manage these blood glucose readings, and how soon should the treating team be contacted?",
     );
-    expect(checked.topQuestions[2]?.whyNow).toContain("Gastroenterologist");
+    expect(checked.topQuestions[0]?.whyNow).toContain("Gastroenterologist");
     const diabetesInput = { ...outsideInput, doctorSpecialty: "Endocrinology" };
-    expect(validateAiOutput(validOutput(), diabetesInput).topQuestions[2]?.text).toBe(
-      validOutput().topQuestions[2]?.text,
+    expect(validateAiOutput(validOutput(), diabetesInput).topQuestions[0]?.text).toContain(
+      "Who should manage these blood glucose readings",
     );
   });
   it("keeps top questions AI-authored and marks exact library supplements", () => {

@@ -105,6 +105,7 @@ function PreparePage() {
     setBusy(true);
     type BuildResult = {
       questions: VisitQuestion[];
+      bringList: string[];
       redFlagNote: string | null;
       aiStatus: "ai" | "library" | "skipped";
       aiUnavailableReason?: string;
@@ -116,6 +117,7 @@ function PreparePage() {
     });
     const fallbackFor = (reason: string): BuildResult => ({
       questions: libraryQuestions,
+      bringList: [],
       redFlagNote: localWarning,
       aiStatus: "library",
       aiUnavailableReason: reason,
@@ -130,12 +132,14 @@ function PreparePage() {
           }
           return {
             questions: asVisitQuestions(response.output),
+            bringList: response.output.bringList,
             redFlagNote: localWarning ?? response.output.redFlagNote,
             aiStatus: "ai",
           };
         }, fallbackFor)
       : {
           questions: libraryQuestions,
+          bringList: [],
           redFlagNote: localWarning,
           aiStatus: "skipped",
         };
@@ -149,6 +153,7 @@ function PreparePage() {
       situation: situation.trim(),
       goalsForVisit: goals,
       questions: result.questions,
+      bringList: result.bringList,
       redFlagNote: result.redFlagNote,
       aiStatus: result.aiStatus,
       ...(result.aiUnavailableReason

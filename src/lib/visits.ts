@@ -29,6 +29,11 @@ export function questionListText(data: PatientData, visit: Visit, appUrl: string
     `Condition: ${visit.condition || "Not recorded"}`,
     "",
   ];
+  if (visit.bringList?.length) {
+    lines.push("THINGS TO BRING");
+    for (const item of visit.bringList) lines.push(`- ${item}`);
+    lines.push("");
+  }
   for (const question of visit.questions) {
     lines.push(`${question.starred ? "★ " : ""}${question.text}`, `Theme: ${question.theme}`, "");
   }
@@ -46,6 +51,11 @@ export function visitSummaryText(data: PatientData, visit: Visit, appUrl: string
     `Condition: ${visit.condition || "Not recorded"}`,
     "",
   ];
+  if (visit.bringList?.length) {
+    lines.push("THINGS TO BRING");
+    for (const item of visit.bringList) lines.push(`- ${item}`);
+    lines.push("");
+  }
   const uncovered = visit.questions.filter((question) => question.notCovered);
   if (uncovered.length) {
     lines.push("FOLLOW UP ON THESE");
