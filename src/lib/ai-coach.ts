@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { profileSchema, type PatientData, type VisitQuestion } from "./models";
-import { VISIT_TYPES, libraryCandidates, libraryQuestion } from "./questions";
+import { VISIT_TYPES, buildQuestionList, libraryCandidates, libraryQuestion, sameQuestionMeaning } from "./questions";
 
 const shortText = z.string().max(100);
 export const aiInputSchema = z.strictObject({
@@ -66,6 +66,7 @@ export function defaultConsent(): Consent {
 export type CoachSetup = {
   condition: string;
   situation: string;
+  visitPurpose?: string;
   visitType: string;
   worries: string[];
   doctorSpecialty?: string;
@@ -159,8 +160,8 @@ export function makeAiInput(data: PatientData, setup: CoachSetup, consent: Conse
       ? { doctorSpecialty: privateText(setup.doctorSpecialty ?? "") }
       : {}),
     ...(consent.condition ? { condition: privateText(setup.condition) } : {}),
-    ...(consent.statusNote ? { statusNote: privateText(setup.situation, 200) } : {}),
-    ...(consent.visitPurpose ? { visitPurpose: privateText(setup.worries.join("; "), 300) } : {}),
+    ...(consent.statusNote && setup.situation.trim() ? { statusNote: privateText(setup.situation, 200) } : {}),
+    ...(consent.visitPurpose ? { visitPurpose: privateText(setup.visitPurpose ?? "", 300) } : {}),
     ...(consent.currentTreatment ? { currentTreatment } : {}),
     ...(consent.procedures
       ? {
@@ -198,49 +199,46 @@ export function makeAiInput(data: PatientData, setup: CoachSetup, consent: Conse
 const generatedQuestionSchema = z.strictObject({
   text: z.string().trim().min(5).max(500),
   audience: z.literal("doctor"),
-  whyNow: z.string().trim().min(1).max(500),
+  whyNow: z.string().trim().max(500).default(""),
 });
 const supplementQuestionSchema = z.strictObject({
   libraryId: z.string().max(80).nullable().optional(),
   text: z.string().trim().min(5).max(500),
   audience: z.enum(["doctor", "nurse", "billing", "pharmacist"]),
-  whyNow: z.string().trim().min(1).max(500),
+  whyNow: z.string().trim().max(500).default(""),
 });
 export const aiOutputSchema = z.strictObject({
   topQuestions: z.array(generatedQuestionSchema).length(3),
   ifTime: z.array(supplementQuestionSchema).min(2).max(5),
-  bringList: z.array(z.string().trim().min(1).max(100)).max(3),
-  redFlagNote: z.string().min(1).max(400).nullable(),
+  bringList: z.array(z.string().trim().min(1).max(100)).max(3).default([]),
+  redFlagNote: z.string().min(1).max(400).nullable().default(null),
 });
 export type AiOutput = z.infer<typeof aiOutputSchema>;
-const questionStopWords = new Set(
-  "about after could should would what when where which while with from have has been this that your mine does will would into there their them then than please doctor nurse know tell explain discuss manage related".split(
-    " ",
-  ),
-);
-function normalisedQuestion(text: string): string {
-  return text.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+/** Parse only the JSON object; wrappers are not patient data and are never logged. */
+export function parseCoachJson(content: string): unknown {
+  const start = content.indexOf("{");
+  const end = content.lastIndexOf("}");
+  if (start < 0 || end < start) throw new Error("JSON parse error");
+  try { return JSON.parse(content.slice(start, end + 1)); }
+  catch { throw new Error("JSON parse error"); }
 }
-function duplicateByMeaning(a: string, b: string): boolean {
-  const normalA = normalisedQuestion(a);
-  const normalB = normalisedQuestion(b);
-  if (normalA === normalB) return true;
-  const terms = (value: string) =>
-    new Set(value.split(" ").filter((word) => word.length > 2 && !questionStopWords.has(word)));
-  const aTerms = terms(normalA);
-  const bTerms = terms(normalB);
-  if (aTerms.size < 3 || bTerms.size < 3) return false;
-  const shared = [...aTerms].filter((word) => bTerms.has(word)).length;
-  return (
-    shared >= 4 &&
-    (shared / Math.max(aTerms.size, bTerms.size) >= 0.7 ||
-      shared / Math.min(aTerms.size, bTerms.size) >= 0.9)
-  );
+
+/** Enumerated paths and codes only: Zod messages can contain submitted values. */
+export function coachValidationReason(error: unknown): string {
+  if (error instanceof z.ZodError) {
+    const issue = error.issues[0];
+    const known = new Set(["topQuestions", "ifTime", "bringList", "redFlagNote", "text", "audience", "whyNow", "libraryId"]);
+    const path = issue?.path.filter((part) => typeof part === "string" && known.has(part)).join(".") || "output";
+    return `${path}: ${issue?.code ?? "invalid"}`;
+  }
+  const allowed = ["JSON parse error", "missing topQuestions", "topQuestions length 0", "Only questions are permitted", "Invalid library selection", "Not enough unique library questions", "response truncated", "provider refused", "missing response content", "provider timed out", "provider response error"];
+  return error instanceof Error && allowed.includes(error.message) ? error.message : "output validation error";
 }
+
 function concernOutsideSpecialty(input: AiInput): boolean {
   const specialty = (input.doctorSpecialty ?? "").toLowerCase();
   if (!specialty) return false;
-  const concern = `${input.statusNote ?? ""} ${input.condition ?? ""}`.toLowerCase();
+  const concern = `${input.statusNote ?? ""} ${input.visitPurpose ?? ""} ${input.condition ?? ""}`.toLowerCase();
   if (/blood glucose|blood sugar|\bglucose\b|\bdiabet/.test(concern))
     return !/endocrin|diabet|internal medicine|general|family|primary care/.test(specialty);
   if (/bladder|urothelial|urinary|stoma/.test(concern))
@@ -248,7 +246,51 @@ function concernOutsideSpecialty(input: AiInput): boolean {
   return false;
 }
 export function validateAiOutput(value: unknown, input: AiInput): AiOutput {
-  const output = aiOutputSchema.parse(value);
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("JSON parse error");
+  const raw = value as Record<string, unknown>;
+  if (!Array.isArray(raw["topQuestions"])) throw new Error("missing topQuestions");
+  if (!raw["topQuestions"].length) throw new Error("topQuestions length 0");
+  const ranked = buildQuestionList({
+    condition: input.condition ?? "", visitType: input.visitType ?? "Routine follow-up",
+    worries: input.worries ?? [], visitPurpose: input.visitPurpose ?? "", situation: input.statusNote ?? "",
+    allowedIds: input.libraryQuestions.map((question) => question.id),
+  });
+  const used: { text: string; theme?: string }[] = [];
+  const repair = (items: unknown[], top: boolean) => items.flatMap((item) => {
+    const question = (top ? generatedQuestionSchema : supplementQuestionSchema).parse(item);
+    if (!question.text.endsWith("?")) throw new Error("Only questions are permitted");
+    const id = "libraryId" in question ? question.libraryId : null;
+    if (id && !input.libraryQuestions.some((candidate) => candidate.id === id)) throw new Error("Invalid library selection");
+    const library = id ? libraryQuestion(id) : ranked.find((candidate) => sameQuestionMeaning(candidate, question));
+    const candidate = { ...question, whyNow: question.whyNow || library?.whyAsk || "" };
+    if (used.some((previous) => sameQuestionMeaning(previous, candidate))) return [];
+    used.push(candidate);
+    return [candidate];
+  });
+  const topQuestions = repair(raw["topQuestions"].slice(0, 3), true);
+  // Only kept questions participate in subsequent deduplication.
+  used.splice(0, used.length, ...topQuestions);
+  const fill = (target: ReturnType<typeof repair>, count: number, top: boolean) => {
+    for (const question of ranked) {
+      if (target.length >= count) break;
+      if (top && question.audience !== "doctor") continue;
+      if (used.some((previous) => sameQuestionMeaning(previous, question))) continue;
+      const candidate = { text: question.text, audience: question.audience ?? "doctor", whyNow: question.whyAsk ?? "", libraryId: question.id };
+      target.push(candidate as ReturnType<typeof repair>[number]);
+      used.push(question);
+    }
+    if (target.length < count) throw new Error("Not enough unique library questions");
+  };
+  fill(topQuestions, 3, true);
+  const ifTime = repair(Array.isArray(raw["ifTime"]) ? raw["ifTime"].slice(0, 5) : [], false);
+  used.splice(0, used.length, ...topQuestions, ...ifTime);
+  fill(ifTime, 2, false);
+  // Top-question library IDs are intentionally not part of the provider schema.
+  const output = aiOutputSchema.parse({
+    topQuestions: topQuestions.map(({ text, audience, whyNow }) => ({ text, audience, whyNow })),
+    ifTime,
+    bringList: raw["bringList"] ?? [], redFlagNote: raw["redFlagNote"] ?? null,
+  });
   const outsideSpecialty = concernOutsideSpecialty(input);
   const ownershipIndex = output.topQuestions.findIndex(
     (question) =>
@@ -256,8 +298,8 @@ export function validateAiOutput(value: unknown, input: AiInput): AiOutput {
         question.text,
       ) && /how soon|when should/i.test(question.text),
   );
-  if ((outsideSpecialty || output.redFlagNote || urgentNote(input)) && ownershipIndex !== 0) {
-    const glucose = /blood glucose|blood sugar|\bglucose\b/i.test(input.statusNote ?? "");
+  if ((outsideSpecialty || output.redFlagNote || urgentNote({ ...input, statusNote: `${input.statusNote ?? ""} ${input.visitPurpose ?? ""}` })) && ownershipIndex !== 0) {
+    const glucose = /blood glucose|blood sugar|\bglucose\b/i.test(`${input.statusNote ?? ""} ${input.visitPurpose ?? ""}`);
     const ownership = output.topQuestions[ownershipIndex] ?? {
       text: `Who should manage ${glucose ? "these blood glucose readings" : "this main concern"}, and how soon should the treating team be contacted?`,
       audience: "doctor" as const,
@@ -270,21 +312,10 @@ export function validateAiOutput(value: unknown, input: AiInput): AiOutput {
       ...output.topQuestions.filter((_, index) => index !== ownershipIndex).slice(0, 2),
     ];
   }
-  const questions = [...output.topQuestions, ...output.ifTime];
-  if (questions.some((q) => !q.text.trim().endsWith("?")))
-    throw new Error("Only questions are permitted");
-  const ids = output.ifTime.flatMap((q) => (q.libraryId ? [q.libraryId] : []));
-  if (
-    new Set(ids).size !== ids.length ||
-    ids.some((id) => !input.libraryQuestions.some((q) => q.id === id))
-  )
-    throw new Error("Invalid library selection");
-  for (let index = 0; index < questions.length; index += 1) {
-    for (let other = index + 1; other < questions.length; other += 1) {
-      if (duplicateByMeaning(questions[index]?.text ?? "", questions[other]?.text ?? ""))
-        throw new Error("Questions must not repeat the same meaning");
-    }
-  }
+  // The ownership safeguard must not introduce a duplicate supplement.
+  output.ifTime = output.ifTime.filter((question) => !output.topQuestions.some((top) => sameQuestionMeaning(top, question)));
+  used.splice(0, used.length, ...output.topQuestions, ...output.ifTime);
+  fill(output.ifTime, 2, false);
   return output;
 }
 export function urgentNote(
@@ -319,6 +350,7 @@ export function asVisitQuestions(output: AiOutput): VisitQuestion[] {
       theme: "Main concern",
       whyNow: question.whyNow,
       audience: question.audience,
+      tier: "top",
       source: "ai",
       notCovered: false,
       starred: false,
@@ -334,6 +366,7 @@ export function asVisitQuestions(output: AiOutput): VisitQuestion[] {
       theme: "If there is time",
       whyNow: question.whyNow,
       audience: question.audience,
+      tier: "ifTime",
       source: exactLibrary ? "library" : "ai",
       notCovered: false,
       starred: false,

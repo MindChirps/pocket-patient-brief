@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { usePatient } from "@/components/patientbrief/provider";
 import { PlainShareButton } from "@/components/patientbrief/plain-share";
 import { VisitFeedback } from "@/components/patientbrief/visit-feedback";
+import { QuestionTiers } from "@/components/patientbrief/question-tiers";
 import { disclaimer } from "@/lib/brief";
 import { visitDate, visitDoctor, visitSummaryText } from "@/lib/visits";
 
@@ -98,7 +99,8 @@ function VisitSummaryPage() {
           <p>
             {visit.visitType} · {visit.condition || "Condition not recorded"}
           </p>
-          {visit.situation && <p className="mt-2">Where things stand: {visit.situation}</p>}
+          {visit.visitPurpose?.trim() && <p className="mt-2">Visit purpose: {visit.visitPurpose}</p>}
+          {visit.situation?.trim() && <p className="mt-2">Where things stand: {visit.situation}</p>}
         </header>
 
         {visit.bringList && visit.bringList.length > 0 && (
@@ -123,24 +125,19 @@ function VisitSummaryPage() {
           </section>
         )}
 
-        <section className="paper-section" aria-labelledby="answers-title">
-          <h2 id="answers-title">Questions & answers</h2>
-          <div className="summary-list">
-            {visit.questions.map((question, index) => (
+        <QuestionTiers questions={visit.questions} renderQuestion={(question) => (
               <article
                 className="summary-answer"
                 key={question.id}
                 data-uncovered={question.notCovered}
               >
                 <p className="font-medium">
-                  {index + 1}. {question.text}
+                  {question.text}
                 </p>
                 {question.notCovered && <p className="uncovered-label">Doctor didn't cover this</p>}
                 <p className="answer-text">{question.answer?.trim() || "No note recorded"}</p>
               </article>
-            ))}
-          </div>
-        </section>
+        )} />
         <p className="paper-footer text-sm text-muted-foreground mt-6">{disclaimer}</p>
       </div>
       <VisitFeedback key={visit.id} visitType={visit.visitType} />

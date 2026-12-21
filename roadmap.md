@@ -38,3 +38,11 @@
 - [x] Run the supplied glucose/chemotherapy case through the real OpenAI call — succeeded with three glucose-focused questions, audiences, whyNow explanations, cross-specialty ownership and urgent warning
 - [x] Replace the Coach prompt, add consented relationship wording and persist/show up to three things to bring — 91 tests and desktop/mobile browser checks pass; no paid OpenAI call made
 - [ ] Published-IP verification awaits publishing
+
+## Coach reliability repair
+
+- [ ] Inspect last failure and add private, reason-only diagnostics
+- [ ] Structured OpenAI output, repair and one correction retry with tests
+- [ ] Required visit purpose and shared scored, tiered library/AI lists
+- [ ] Verify browser fallback, persisted lists, sharing and full tests
+- [ ] Additional fallback scoring criteria await the cut-off sentence

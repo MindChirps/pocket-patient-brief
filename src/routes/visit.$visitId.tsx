@@ -5,9 +5,10 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { usePatient } from "@/components/patientbrief/provider";
 import { PlainShareButton } from "@/components/patientbrief/plain-share";
+import { QuestionTiers } from "@/components/patientbrief/question-tiers";
 import { disclaimer } from "@/lib/brief";
 import type { VisitQuestion } from "@/lib/models";
-import { libraryQuestion, moveQuestion, orderedQuestions } from "@/lib/questions";
+import { libraryQuestion, moveQuestion } from "@/lib/questions";
 import { questionListText, visitDate, visitDoctor } from "@/lib/visits";
 
 export const Route = createFileRoute("/visit/$visitId")({
@@ -74,10 +75,6 @@ function QuestionListPage() {
   }
 
   const visit = maybeVisit;
-  const ordered = orderedQuestions(visit.questions);
-  const starred = ordered.filter((question) => question.starred);
-  const unstarred = ordered.filter((question) => !question.starred);
-  const themes = [...new Set(unstarred.map((question) => question.theme))];
 
   function questionCard(question: VisitQuestion, visibleGroup: VisitQuestion[]) {
     const index = visibleGroup.findIndex((item) => item.id === question.id);
@@ -112,10 +109,10 @@ function QuestionListPage() {
               )}
               {question.source === "ai" && <span className="status-pill">Suggested</span>}
             </div>
-            {(question.whyNow || question.whyAsk) && (
-              <details className="why-ask no-print" open={Boolean(question.whyNow)}>
-                <summary>{question.whyNow ? "Why this now" : "Why ask this"}</summary>
-                <p>{question.whyNow ?? question.whyAsk}</p>
+            {(question.whyNow?.trim() || question.whyAsk?.trim()) && (
+              <details className="why-ask no-print" open={Boolean(question.whyNow?.trim())}>
+                <summary>{question.whyNow?.trim() ? "Why this now" : "Why ask this"}</summary>
+                <p>{question.whyNow?.trim() || question.whyAsk?.trim()}</p>
               </details>
             )}
           </div>
@@ -249,7 +246,8 @@ function QuestionListPage() {
           <p>
             {visit.visitType} · {visit.condition || "Condition not recorded"}
           </p>
-          {visit.situation && <p className="mt-2">Where things stand: {visit.situation}</p>}
+          {visit.visitPurpose?.trim() && <p className="mt-2">Visit purpose: {visit.visitPurpose}</p>}
+          {visit.situation?.trim() && <p className="mt-2">Where things stand: {visit.situation}</p>}
         </header>
 
         {visit.bringList && visit.bringList.length > 0 && (
@@ -263,29 +261,7 @@ function QuestionListPage() {
           </section>
         )}
 
-        {starred.length > 0 && (
-          <section className="paper-section" aria-labelledby="starred-title">
-            <h2 id="starred-title">Starred questions</h2>
-            <div className="question-list">
-              {starred.map((question) => questionCard(question, starred))}
-            </div>
-          </section>
-        )}
-        {themes.map((theme) => {
-          const group = unstarred.filter((question) => question.theme === theme);
-          return (
-            <section
-              className="paper-section"
-              key={theme}
-              aria-labelledby={`theme-${theme.replace(/\W/g, "-")}`}
-            >
-              <h2 id={`theme-${theme.replace(/\W/g, "-")}`}>{theme}</h2>
-              <div className="question-list">
-                {group.map((question) => questionCard(question, group))}
-              </div>
-            </section>
-          );
-        })}
+        <QuestionTiers questions={visit.questions} renderQuestion={questionCard} />
         {!visit.questions.length && <p className="py-8">No questions yet. Add your own above.</p>}
         <p className="paper-footer text-sm text-muted-foreground mt-6">{disclaimer}</p>
       </div>

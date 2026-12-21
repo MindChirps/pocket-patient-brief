@@ -41,6 +41,41 @@ type Candidate = {
   order: number;
 };
 
+export function visitPurposeReady(value: string): boolean {
+  return value.trim().length >= 10;
+}
+
+export function questionAudience(theme: string): NonNullable<VisitQuestion["audience"]> {
+  if (/cost|insurance|scheme/i.test(theme)) return "billing";
+  if (/medicine/i.test(theme)) return "pharmacist";
+  if (/caregiving|daily living|stoma care/i.test(theme)) return "nurse";
+  return "doctor";
+}
+
+const stopWords = new Set("a an the i my we our you your me us is are do does did can could should would what which how when for to of in on with about and or this that have has been at from please doctor nurse".split(" "));
+function words(text: string): Set<string> {
+  return new Set(text.toLowerCase().replace(/[^a-z0-9]+/g, " ").split(" ").filter((word) => word.length > 2 && !stopWords.has(word)));
+}
+export function sameQuestionMeaning(a: { text: string; theme?: string }, b: { text: string; theme?: string }): boolean {
+  const left = words(a.text);
+  const right = words(b.text);
+  if (a.text.toLowerCase().trim() === b.text.toLowerCase().trim()) return true;
+  const shared = [...left].filter((word) => right.has(word)).length;
+  const sameTheme = !a.theme || !b.theme || a.theme === b.theme;
+  return sameTheme && left.size > 0 && right.size > 0 && shared / Math.max(left.size, right.size) > 0.6;
+}
+
+export function questionTiers(questions: VisitQuestion[]) {
+  const ordered = orderedQuestions(questions);
+  const explicit = questions.some((question) => question.tier);
+  const top = explicit
+    ? ordered.filter((question) => question.tier === "top").slice(0, 3)
+    : ordered.filter((question) => (question.audience ?? questionAudience(question.theme)) === "doctor").slice(0, 3);
+  const rest = ordered.filter((question) => !top.includes(question));
+  const ifTime = (explicit ? rest.filter((question) => question.tier === "ifTime") : rest).slice(0, 5);
+  return { top, ifTime, more: rest.filter((question) => !ifTime.includes(question)) };
+}
+
 const generalQuestions = generalJson as LibraryQuestion[];
 const conditionLibraries = [
   {
@@ -73,6 +108,9 @@ export function buildQuestionList(input: {
   condition: string;
   visitType: string;
   worries: string[];
+  visitPurpose?: string;
+  situation?: string;
+  allowedIds?: string[];
 }): VisitQuestion[] {
   const condition = findConditionLibrary(input.condition);
   const candidates: Candidate[] = [
@@ -90,27 +128,41 @@ export function buildQuestionList(input: {
   const ranked = candidates
     .filter(
       ({ question }) =>
+        (!input.allowedIds || input.allowedIds.includes(question.id)) &&
+        (!(input.visitPurpose !== undefined || input.situation !== undefined) ||
+          !/surgery|stoma|cystectomy|bladder removal|urinary diversion/i.test(question.text) ||
+          /surgery|stoma|cystectomy|bladder removal|urinary diversion/i.test(`${input.visitPurpose ?? ""} ${input.situation ?? ""}`)) &&
+        (
         question.visitTypes.includes(input.visitType) ||
         (input.visitType === "New symptom / problem" &&
-          question.visitTypes.includes("Routine follow-up")),
+          question.visitTypes.includes("Routine follow-up"))),
     )
     .sort((a, b) => {
+      const purpose = words(`${input.visitPurpose ?? ""} ${input.situation ?? ""}`);
+      const overlap = (question: LibraryQuestion) => [...words(`${question.text} ${question.theme}`)].filter((word) => purpose.has(word)).length;
+      const relevance = overlap(b.question) - overlap(a.question);
+      if (relevance) return relevance;
       const aWorry = input.worries.includes(a.question.theme) ? 1 : 0;
       const bWorry = input.worries.includes(b.question.theme) ? 1 : 0;
       if (aWorry !== bWorry) return bWorry - aWorry;
       if (a.conditionSpecific !== b.conditionSpecific) return a.conditionSpecific ? -1 : 1;
       return a.order - b.order;
     });
-  return ranked.slice(0, 12).map(({ question }) => ({
+  const unique = ranked.filter(({ question }, index) => !ranked.slice(0, index).some(({ question: previous }) => sameQuestionMeaning(question, previous)));
+  const selected = unique.slice(0, 12).map(({ question }): VisitQuestion => ({
     id: question.id,
     text: question.text,
     theme: question.theme,
     whyAsk: question.whyAsk,
+    audience: questionAudience(question.theme),
     source: "library",
     answer: "",
     notCovered: false,
     starred: false,
   }));
+  const top = selected.filter((question) => question.audience === "doctor").slice(0, 3);
+  const rest = selected.filter((question) => !top.includes(question));
+  return [...top.map((question) => ({ ...question, tier: "top" as const })), ...rest.map((question, index) => ({ ...question, tier: index < 5 ? "ifTime" as const : "more" as const }))];
 }
 
 export function orderedQuestions(questions: VisitQuestion[]): VisitQuestion[] {

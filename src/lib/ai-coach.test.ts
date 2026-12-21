@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   aiInputSchema,
+  parseCoachJson,
+  coachValidationReason,
   aiOutputSchema,
   aiUnavailableReason,
   asVisitQuestions,
@@ -19,6 +21,7 @@ import { libraryCandidates } from "./questions";
 const setup = {
   condition: "MIBC",
   situation: "Considering a second opinion",
+  visitPurpose: "Review my treatment choices",
   visitType: "Second opinion",
   worries: ["Cost & insurance"],
   doctorSpecialty: "Urology",
@@ -154,7 +157,7 @@ describe("Step 4 consent and privacy", () => {
       doctorSpecialty: "Urology",
       procedures: ["TURBT"],
       currentTreatment: "Chemotherapy, cycle 2; Chemotherapy",
-      visitPurpose: "Cost & insurance",
+      visitPurpose: "Review my treatment choices",
       statusNote: "Blood glucose random high since 2nd chemo cycle, 200-230. What to do",
     });
     expect(JSON.stringify(payload)).not.toContain("Private procedure note");
@@ -223,15 +226,11 @@ describe("Step 4 consent and privacy", () => {
   });
 });
 describe("concern-first output", () => {
-  it("requires exactly three top questions and two to five library supplements", () => {
+  it("normalizes short top and supplementary lists to three and at least two", () => {
     expect(validateAiOutput(validOutput(), input()).topQuestions).toHaveLength(3);
     expect(aiOutputSchema.safeParse({ ...validOutput(), ifTime: [] }).success).toBe(false);
-    expect(() =>
-      validateAiOutput(
-        { ...validOutput(), topQuestions: validOutput().topQuestions.slice(0, 2) },
-        input(),
-      ),
-    ).toThrow();
+    expect(validateAiOutput({ ...validOutput(), topQuestions: validOutput().topQuestions.slice(0, 2), ifTime: [] }, input()).topQuestions).toHaveLength(3);
+    expect(validateAiOutput({ ...validOutput(), ifTime: [] }, input()).ifTime).toHaveLength(2);
     expect(
       aiOutputSchema.safeParse({
         ...validOutput(),
@@ -246,7 +245,7 @@ describe("concern-first output", () => {
       expect(() => validateAiOutput({ ...validOutput(), bringList }, input())).toThrow();
     }
   });
-  it("requires an approved audience and a non-empty whyNow on every question", () => {
+  it("requires an approved audience but accepts an absent explanation", () => {
     const valid = validOutput();
     const wrongAudience = {
       ...valid,
@@ -266,10 +265,10 @@ describe("concern-first output", () => {
     expect(aiOutputSchema.safeParse(nurseSupplement).success).toBe(true);
     const missingReason = validOutput();
     missingReason.topQuestions[0]!.whyNow = " ";
-    expect(aiOutputSchema.safeParse(missingReason).success).toBe(false);
+    expect(aiOutputSchema.safeParse(missingReason).success).toBe(true);
     expect(aiOutputSchema.safeParse(validOutput()).success).toBe(true);
   });
-  it("rejects unknown library IDs, advice statements and questions with the same meaning", () => {
+  it("rejects unknown library IDs and advice but repairs duplicate questions", () => {
     const unknown = validOutput();
     unknown.ifTime[0]!.libraryId = "unknown";
     expect(() => validateAiOutput(unknown, input())).toThrow();
@@ -282,7 +281,9 @@ describe("concern-first output", () => {
       audience: "doctor",
       whyNow: "This repeats the treatment-plan second-opinion concern.",
     };
-    expect(() => validateAiOutput(repeated, input())).toThrow();
+    const repaired = validateAiOutput(repeated, input());
+    expect(repaired.topQuestions).toHaveLength(3);
+    expect(repaired.topQuestions.some((question) => question.text === repeated.topQuestions[1]?.text)).toBe(false);
   });
   it("puts a who-and-how-soon question first for an urgent or cross-specialty concern", () => {
     const outsideInput = makeAiInput(
@@ -314,6 +315,43 @@ describe("concern-first output", () => {
     expect(questions[3]?.source).toBe("library");
     expect(questions[0]?.whyNow).toContain("second opinion");
     vi.unstubAllGlobals();
+  });
+  it("strips fences and surrounding text before parsing without changing the JSON", () => {
+    expect(parseCoachJson("Here is the answer:\n```json\n" + JSON.stringify(validOutput()) + "\n``` Done.")).toEqual(validOutput());
+    expect(() => parseCoachJson("not JSON")).toThrow("JSON parse error");
+  });
+  it.each([1, 2, 4])("repairs %i main questions and defaults absent optional fields", (count) => {
+    const questions = validOutput().topQuestions;
+    const topQuestions = count === 4 ? [...questions, { text: "What support can help with travel to a second opinion?", audience: "doctor", whyNow: "" }] : questions.slice(0, count);
+    const repaired = validateAiOutput({ topQuestions, ifTime: [] }, input());
+    expect(repaired.topQuestions).toHaveLength(3);
+    expect(repaired.ifTime).toHaveLength(2);
+    expect(repaired.bringList).toEqual([]);
+    expect(repaired.redFlagNote).toBe(null);
+    expect(repaired.topQuestions[0]?.text).toBe(questions[0]?.text);
+  });
+  it("uses canonical library whyAsk for an empty explanation, otherwise keeps it empty", () => {
+    const output = validOutput();
+    output.topQuestions[0]!.whyNow = "";
+    output.ifTime[0]!.whyNow = "";
+    const repaired = validateAiOutput(output, input());
+    expect(repaired.topQuestions[0]?.whyNow).toBe("");
+    expect(repaired.ifTime[0]?.whyNow).toBe(libraryCandidates("MIBC")[0]?.whyAsk);
+  });
+  it("trims supplementary extras to five unique questions", () => {
+    const ifTime = libraryCandidates("MIBC").slice(0, 8).map((question) => ({ text: question.text, audience: "doctor", whyNow: question.whyAsk, libraryId: question.id }));
+    expect(validateAiOutput({ ...validOutput(), ifTime }, input()).ifTime).toHaveLength(5);
+  });
+  it("does not log unsafe error messages or unknown field values", () => {
+    expect(coachValidationReason(new Error("PRIVATE patient value"))).toBe("output validation error");
+    const invalid = aiOutputSchema.safeParse({ ...validOutput(), "PRIVATE patient value": "SECRET" });
+    expect(invalid.success).toBe(false);
+    if (!invalid.success) expect(coachValidationReason(invalid.error)).toBe("output: unrecognized_keys");
+  });
+  it("does not invent an optional situation or use worries as the visit purpose", () => {
+    const payload = makeAiInput(emptyData(), { ...setup, situation: "", visitPurpose: "Discuss my new symptoms" }, defaultConsent());
+    expect(payload).not.toHaveProperty("statusNote");
+    expect(payload.visitPurpose).toBe("Discuss my new symptoms");
   });
   it("changes a routine visit to a new problem for a new abnormal reading", () => {
     expect(

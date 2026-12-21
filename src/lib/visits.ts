@@ -1,5 +1,27 @@
 import { disclaimer, formatDate } from "@/lib/brief";
 import type { PatientData, Visit } from "@/lib/models";
+import { questionAudience, questionTiers } from "@/lib/questions";
+
+function tierText(visit: Visit, withAnswers: boolean): string[] {
+  const tiers = questionTiers(visit.questions);
+  const lines: string[] = [];
+  for (const [title, questions] of [["TOP 3 — ASK THESE FIRST", tiers.top], ["IF THERE'S TIME", tiers.ifTime], ["MORE IDEAS", tiers.more]] as const) {
+    if (!questions.length) continue;
+    lines.push(title);
+    for (const audience of ["doctor", "nurse", "billing", "pharmacist"] as const) {
+      const group = questions.filter((question) => (question.audience ?? questionAudience(question.theme)) === audience);
+      if (!group.length) continue;
+      lines.push(`For ${audience}`);
+      for (const question of group) {
+        lines.push(`${question.starred ? "★ " : ""}${question.text}`);
+        if (withAnswers) lines.push(`Answer / note: ${question.answer?.trim() || "No note recorded"}`);
+        if (withAnswers && question.notCovered) lines.push("Doctor didn't cover this.");
+        lines.push("");
+      }
+    }
+  }
+  return lines;
+}
 
 export function todayInputValue(date = new Date()): string {
   const month = String(date.getMonth() + 1).padStart(2, "0");
@@ -34,9 +56,9 @@ export function questionListText(data: PatientData, visit: Visit, appUrl: string
     for (const item of visit.bringList) lines.push(`- ${item}`);
     lines.push("");
   }
-  for (const question of visit.questions) {
-    lines.push(`${question.starred ? "★ " : ""}${question.text}`, `Theme: ${question.theme}`, "");
-  }
+  if (visit.visitPurpose?.trim()) lines.push(`Visit purpose: ${visit.visitPurpose}`, "");
+  if (visit.situation?.trim()) lines.push(`Where things stand: ${visit.situation}`, "");
+  lines.push(...tierText(visit, false));
   lines.push(disclaimer, `Made with PatientBrief — ${appUrl}`);
   return lines.join("\n");
 }
@@ -62,13 +84,9 @@ export function visitSummaryText(data: PatientData, visit: Visit, appUrl: string
     for (const question of uncovered) lines.push(`- ${question.text}`);
     lines.push("");
   }
-  lines.push("QUESTIONS & ANSWERS");
-  for (const question of visit.questions) {
-    lines.push(question.text);
-    lines.push(`Answer / note: ${question.answer?.trim() || "No note recorded"}`);
-    if (question.notCovered) lines.push("Doctor didn't cover this.");
-    lines.push("");
-  }
+  if (visit.visitPurpose?.trim()) lines.push(`Visit purpose: ${visit.visitPurpose}`, "");
+  if (visit.situation?.trim()) lines.push(`Where things stand: ${visit.situation}`, "");
+  lines.push("QUESTIONS & ANSWERS", ...tierText(visit, true));
   lines.push(disclaimer, `Made with PatientBrief — ${appUrl}`);
   return lines.join("\n");
 }

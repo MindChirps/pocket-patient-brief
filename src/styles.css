@@ -1017,6 +1017,13 @@ progress::-moz-progress-bar {
   .visit-print-page {
     padding: 0 !important;
   }
+  .more-ideas::details-content {
+    content-visibility: visible;
+    display: block;
+  }
+  .more-ideas > div {
+    display: block;
+  }
   .question-item {
     padding: 8px 0;
   }

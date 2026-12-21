@@ -3,6 +3,7 @@ import { useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { usePatient } from "@/components/patientbrief/provider";
+import { questionAudience, questionTiers } from "@/lib/questions";
 
 export const Route = createFileRoute("/visit/$visitId_/mode")({
   head: () => ({
@@ -31,7 +32,9 @@ function VisitModePage() {
   const [index, setIndex] = useState(0);
   const touchStart = useRef<number | null>(null);
   const visit = data.visits.find((item) => item.id === visitId);
-  const question = visit?.questions[index];
+  const tiers = questionTiers(visit?.questions ?? []);
+  const questions = [...tiers.top, ...tiers.ifTime, ...tiers.more];
+  const question = questions[index];
 
   function changeQuestion(answer: string | undefined, notCovered: boolean | undefined) {
     if (!visit || !question) return;
@@ -150,7 +153,10 @@ function VisitModePage() {
         </div>
 
         <section className="visit-question" aria-labelledby="current-question">
-          <p className="eyebrow mb-4">{question.theme}</p>
+          <p className="eyebrow mb-4">
+            {tiers.top.includes(question) ? "Top 3 — ask these first" : tiers.ifTime.includes(question) ? "If there's time" : "More ideas"}
+            {" · "}For {question.audience ?? questionAudience(question.theme)}
+          </p>
           {index === 0 && (
             <aside className="visit-tip mb-6">
               It's okay to say: “Doctor, I have a few questions written down — may I ask them?”

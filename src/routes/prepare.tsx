@@ -17,7 +17,7 @@ import { generateQuestions } from "@/lib/coach.functions";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/patientbrief/fields";
 import { usePatient } from "@/components/patientbrief/provider";
-import { buildQuestionList, VISIT_TYPES, WORRY_OPTIONS } from "@/lib/questions";
+import { buildQuestionList, sameQuestionMeaning, visitPurposeReady, VISIT_TYPES, WORRY_OPTIONS } from "@/lib/questions";
 import { todayInputValue } from "@/lib/visits";
 import type { Visit, VisitQuestion } from "@/lib/models";
 
@@ -54,6 +54,7 @@ function PreparePage() {
   const [conditionChoice, setConditionChoice] = useState("");
   const [otherCondition, setOtherCondition] = useState("");
   const [situation, setSituation] = useState("");
+  const [visitPurpose, setVisitPurpose] = useState("");
   const [worries, setWorries] = useState<string[]>([]);
   const [otherWorry, setOtherWorry] = useState("");
   const [showConsent, setShowConsent] = useState(false);
@@ -84,23 +85,24 @@ function PreparePage() {
       ? (customSpecialtyParts.at(-1)?.trim() ?? "")
       : ""
     : doctorName.trim();
-  const effectiveVisitType = inferVisitType(visitType, situation);
+  const effectiveVisitType = inferVisitType(visitType, `${visitPurpose} ${situation}`);
   const setup = {
     condition,
     situation: situation.trim(),
+    visitPurpose: visitPurpose.trim(),
     visitType: effectiveVisitType,
     worries: goals,
     doctorSpecialty: selectedDoctor?.specialty ?? customSpecialty,
     ...(customDoctor ? { doctorName: doctorName.trim() } : {}),
   };
   const localWarning = urgentNote({
-    statusNote: situation,
+    statusNote: `${visitPurpose} ${situation}`,
     worries: goals,
     country: data.profile.country,
   });
 
   async function buildList(consent?: Consent) {
-    if (!condition || !visitType || !doctorReady || !date) return;
+    if (!condition || !visitType || !doctorReady || !date || !visitPurposeReady(visitPurpose)) return;
     if (busy) return;
     setBusy(true);
     type BuildResult = {
@@ -114,6 +116,8 @@ function PreparePage() {
       condition,
       visitType: effectiveVisitType,
       worries: goals,
+      visitPurpose: visitPurpose.trim(),
+      situation: situation.trim(),
     });
     const fallbackFor = (reason: string): BuildResult => ({
       questions: libraryQuestions,
@@ -128,10 +132,14 @@ function PreparePage() {
           const response = await generate({ data: input });
           if (!response.ok) {
             console.error("AI Coach request failed", { code: response.status });
-            return fallbackFor(aiUnavailableReason(response.status));
+            return fallbackFor("reason" in response ? response.reason : aiUnavailableReason(response.status));
           }
           return {
-            questions: asVisitQuestions(response.output),
+            questions: (() => {
+              const tailored = asVisitQuestions(response.output);
+              const more = libraryQuestions.filter((question) => !tailored.some((other) => sameQuestionMeaning(question, other))).slice(0, 4);
+              return [...tailored, ...more.map((question) => ({ ...question, tier: "more" as const }))];
+            })(),
             bringList: response.output.bringList,
             redFlagNote: localWarning ?? response.output.redFlagNote,
             aiStatus: "ai",
@@ -151,6 +159,7 @@ function PreparePage() {
       visitType: effectiveVisitType,
       condition,
       situation: situation.trim(),
+      visitPurpose: visitPurpose.trim(),
       goalsForVisit: goals,
       questions: result.questions,
       bringList: result.bringList,
@@ -312,6 +321,18 @@ function PreparePage() {
             </div>
             <div className="mt-5">
               <Field
+                label="What's this visit about?"
+                value={visitPurpose}
+                onChange={setVisitPurpose}
+                type="textarea"
+                maxLength={300}
+                required
+                placeholder="Describe your main concern or the decision you want help with"
+                hint={`${visitPurpose.trim().length}/300 characters. At least 10 characters. Sent to OpenAI only with your permission; leave out identifying details.`}
+              />
+            </div>
+            <div className="mt-5">
+              <Field
                 label="Where things stand (optional)"
                 value={situation}
                 onChange={setSituation}
@@ -358,7 +379,7 @@ function PreparePage() {
                 <ArrowLeft />
                 Back
               </Button>
-              <Button disabled={!condition || busy} onClick={() => setShowConsent(true)}>
+              <Button disabled={!condition || !visitPurposeReady(visitPurpose) || busy} onClick={() => setShowConsent(true)}>
                 Build my question list
                 <ArrowRight />
               </Button>

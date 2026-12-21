@@ -3,7 +3,9 @@ import { getRequest, getRequestIP, setResponseStatus } from "@tanstack/react-sta
 import { createClient } from "@supabase/supabase-js";
 import {
   aiInputSchema,
+  coachValidationReason,
   feedbackSchema,
+  parseCoachJson,
   scrubInput,
   scrubText,
   urgentNote,
@@ -47,6 +49,27 @@ Rules:
    the treating team soon, emergency number 112.
 10. Respectful, plain English, 8th-grade level, one idea per question.
 Output ONLY valid JSON matching the schema.`;
+
+// Strict provider schema: every property is required; nullable fields represent absence.
+const questionProperties = {
+  text: { type: "string" },
+  audience: { type: "string", enum: ["doctor", "nurse", "billing", "pharmacist"] },
+  whyNow: { type: "string" },
+};
+const RESPONSE_SCHEMA = {
+  type: "object", additionalProperties: false,
+  properties: {
+    topQuestions: { type: "array", items: { type: "object", additionalProperties: false,
+      properties: { ...questionProperties, audience: { type: "string", enum: ["doctor"] } },
+      required: ["text", "audience", "whyNow"] } },
+    ifTime: { type: "array", items: { type: "object", additionalProperties: false,
+      properties: { ...questionProperties, libraryId: { type: ["string", "null"] } },
+      required: ["text", "audience", "whyNow", "libraryId"] } },
+    bringList: { type: ["array", "null"], items: { type: "string" } },
+    redFlagNote: { type: ["string", "null"] },
+  },
+  required: ["topQuestions", "ifTime", "bringList", "redFlagNote"],
+};
 
 export const generateQuestions = createServerFn({ method: "POST" })
   .inputValidator((value: unknown) => aiInputSchema.parse(value))
@@ -112,7 +135,11 @@ export const generateQuestions = createServerFn({ method: "POST" })
           "Today's 20 AI suggestions have been used on this connection. Your library questions are ready; try AI tomorrow.",
       };
     }
-    try {
+    // Both attempts share the existing deadline; the correction cannot outlive browser fallback.
+    const signal = AbortSignal.timeout(12_000);
+    let reason = "output validation error";
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      try {
       const response = await fetch("https://api.openai.com/v1/chat/completions", {
         method: "POST",
         headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
@@ -120,13 +147,14 @@ export const generateQuestions = createServerFn({ method: "POST" })
           model: "gpt-4o-mini",
           temperature: 0.2,
           max_tokens: 3000,
-          response_format: { type: "json_object" },
+          response_format: { type: "json_schema", json_schema: { name: "visit_questions", strict: true, schema: RESPONSE_SCHEMA } },
           messages: [
             { role: "system", content: SYSTEM_PROMPT },
             { role: "user", content: JSON.stringify(input) },
+            ...(attempt ? [{ role: "user", content: `Validation failed: ${reason}. Return corrected JSON only, matching the schema. Provide 3 doctor questions and 2–5 supplements. Do not include markdown.` }] : []),
           ],
         }),
-        signal: AbortSignal.timeout(12_000),
+        signal,
       });
       if (!response.ok) {
         console.error("AI Coach provider request failed", { code: response.status });
@@ -136,17 +164,23 @@ export const generateQuestions = createServerFn({ method: "POST" })
           message: "Library questions are ready instead.",
         };
       }
-      const body: unknown = await response.json();
-      const content = (body as { choices?: { message?: { content?: unknown } }[] }).choices?.[0]
-        ?.message?.content;
-      if (typeof content !== "string") throw new Error("Invalid response");
-      const output = validateAiOutput(JSON.parse(content), input);
-      output.redFlagNote = urgentNote(input) ?? output.redFlagNote;
+      let body: unknown;
+      try { body = await response.json(); } catch { throw new Error("provider response error"); }
+      const choice = (body as { choices?: { finish_reason?: string; message?: { content?: unknown; refusal?: unknown } }[] })?.choices?.[0];
+      if (choice?.finish_reason === "length") throw new Error("response truncated");
+      if (choice?.message?.refusal) throw new Error("provider refused");
+      const content = choice?.message?.content;
+      if (typeof content !== "string") throw new Error("missing response content");
+      const output = validateAiOutput(parseCoachJson(content), input);
+      output.redFlagNote = urgentNote({ ...input, statusNote: `${input.statusNote ?? ""} ${input.visitPurpose ?? ""}` }) ?? output.redFlagNote;
       return { ok: true as const, output };
-    } catch {
-      console.error("AI Coach response validation failed", { code: 502 });
-      return { ok: false as const, status: 502, message: "Library questions are ready instead." };
+      } catch (error: unknown) {
+        reason = signal.aborted ? "provider timed out" : coachValidationReason(error);
+        console.error("AI Coach response validation failed", { code: 502, reason, attempt: attempt + 1 });
+        if (signal.aborted || reason === "provider refused") break;
+      }
     }
+    return { ok: false as const, status: 502, reason, message: "Library questions are ready instead." };
   });
 
 export const sendFeedback = createServerFn({ method: "POST" })
