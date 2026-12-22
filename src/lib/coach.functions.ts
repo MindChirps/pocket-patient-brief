@@ -57,14 +57,27 @@ const questionProperties = {
   whyNow: { type: "string" },
 };
 const RESPONSE_SCHEMA = {
-  type: "object", additionalProperties: false,
+  type: "object",
+  additionalProperties: false,
   properties: {
-    topQuestions: { type: "array", items: { type: "object", additionalProperties: false,
-      properties: { ...questionProperties, audience: { type: "string", enum: ["doctor"] } },
-      required: ["text", "audience", "whyNow"] } },
-    ifTime: { type: "array", items: { type: "object", additionalProperties: false,
-      properties: { ...questionProperties, libraryId: { type: ["string", "null"] } },
-      required: ["text", "audience", "whyNow", "libraryId"] } },
+    topQuestions: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        properties: { ...questionProperties, audience: { type: "string", enum: ["doctor"] } },
+        required: ["text", "audience", "whyNow"],
+      },
+    },
+    ifTime: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        properties: { ...questionProperties, libraryId: { type: ["string", "null"] } },
+        required: ["text", "audience", "whyNow", "libraryId"],
+      },
+    },
     bringList: { type: ["array", "null"], items: { type: "string" } },
     redFlagNote: { type: ["string", "null"] },
   },
@@ -140,47 +153,81 @@ export const generateQuestions = createServerFn({ method: "POST" })
     let reason = "output validation error";
     for (let attempt = 0; attempt < 2; attempt += 1) {
       try {
-      const response = await fetch("https://api.openai.com/v1/chat/completions", {
-        method: "POST",
-        headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-        body: JSON.stringify({
-          model: "gpt-4o-mini",
-          temperature: 0.2,
-          max_tokens: 3000,
-          response_format: { type: "json_schema", json_schema: { name: "visit_questions", strict: true, schema: RESPONSE_SCHEMA } },
-          messages: [
-            { role: "system", content: SYSTEM_PROMPT },
-            { role: "user", content: JSON.stringify(input) },
-            ...(attempt ? [{ role: "user", content: `Validation failed: ${reason}. Return corrected JSON only, matching the schema. Provide 3 doctor questions and 2–5 supplements. Do not include markdown.` }] : []),
-          ],
-        }),
-        signal,
-      });
-      if (!response.ok) {
-        console.error("AI Coach provider request failed", { code: response.status });
-        return {
-          ok: false as const,
-          status: response.status,
-          message: "Library questions are ready instead.",
-        };
-      }
-      let body: unknown;
-      try { body = await response.json(); } catch { throw new Error("provider response error"); }
-      const choice = (body as { choices?: { finish_reason?: string; message?: { content?: unknown; refusal?: unknown } }[] })?.choices?.[0];
-      if (choice?.finish_reason === "length") throw new Error("response truncated");
-      if (choice?.message?.refusal) throw new Error("provider refused");
-      const content = choice?.message?.content;
-      if (typeof content !== "string") throw new Error("missing response content");
-      const output = validateAiOutput(parseCoachJson(content), input);
-      output.redFlagNote = urgentNote({ ...input, statusNote: `${input.statusNote ?? ""} ${input.visitPurpose ?? ""}` }) ?? output.redFlagNote;
-      return { ok: true as const, output };
+        const response = await fetch("https://api.openai.com/v1/chat/completions", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            model: "gpt-4o-mini",
+            temperature: 0.2,
+            max_tokens: 3000,
+            response_format: {
+              type: "json_schema",
+              json_schema: { name: "visit_questions", strict: true, schema: RESPONSE_SCHEMA },
+            },
+            messages: [
+              { role: "system", content: SYSTEM_PROMPT },
+              { role: "user", content: JSON.stringify(input) },
+              ...(attempt
+                ? [
+                    {
+                      role: "user",
+                      content: `Validation failed: ${reason}. Return corrected JSON only, matching the schema. Provide 3 doctor questions and 2–5 supplements. Do not include markdown.`,
+                    },
+                  ]
+                : []),
+            ],
+          }),
+          signal,
+        });
+        if (!response.ok) {
+          console.error("AI Coach provider request failed", { code: response.status });
+          return {
+            ok: false as const,
+            status: response.status,
+            message: "Library questions are ready instead.",
+          };
+        }
+        let body: unknown;
+        try {
+          body = await response.json();
+        } catch {
+          throw new Error("provider response error");
+        }
+        const choice = (
+          body as {
+            choices?: {
+              finish_reason?: string;
+              message?: { content?: unknown; refusal?: unknown };
+            }[];
+          }
+        )?.choices?.[0];
+        if (choice?.finish_reason === "length") throw new Error("response truncated");
+        if (choice?.message?.refusal) throw new Error("provider refused");
+        const content = choice?.message?.content;
+        if (typeof content !== "string") throw new Error("missing response content");
+        const output = validateAiOutput(parseCoachJson(content), input);
+        output.redFlagNote =
+          urgentNote({
+            ...input,
+            statusNote: `${input.statusNote ?? ""} ${input.visitPurpose ?? ""}`,
+          }) ?? output.redFlagNote;
+        return { ok: true as const, output };
       } catch (error: unknown) {
         reason = signal.aborted ? "provider timed out" : coachValidationReason(error);
-        console.error("AI Coach response validation failed", { code: 502, reason, attempt: attempt + 1 });
+        console.error("AI Coach response validation failed", {
+          code: 502,
+          reason,
+          attempt: attempt + 1,
+        });
         if (signal.aborted || reason === "provider refused") break;
       }
     }
-    return { ok: false as const, status: 502, reason, message: "Library questions are ready instead." };
+    return {
+      ok: false as const,
+      status: 502,
+      reason,
+      message: "Library questions are ready instead.",
+    };
   });
 
 export const sendFeedback = createServerFn({ method: "POST" })

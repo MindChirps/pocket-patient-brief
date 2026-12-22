@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import general from "@/data/questions/general.json";
 import mibc from "@/data/questions/[Urothelial Bladder Carcinoma- MIBC].json";
-import { buildQuestionList, moveQuestion, sameQuestionMeaning, questionTiers, visitPurposeReady } from "@/lib/questions";
+import {
+  buildQuestionList,
+  moveQuestion,
+  sameQuestionMeaning,
+  questionTiers,
+  visitPurposeReady,
+} from "@/lib/questions";
 import type { VisitQuestion } from "@/lib/models";
 
 const all = [...general, ...mibc];
@@ -76,7 +82,6 @@ describe("question reordering", () => {
   });
 });
 
-
 describe("reliable fallback rules", () => {
   it("requires at least ten trimmed characters of visit purpose", () => {
     expect(visitPurposeReady("123456789")).toBe(false);
@@ -84,7 +89,12 @@ describe("reliable fallback rules", () => {
     expect(visitPurposeReady("1234567890")).toBe(true);
   });
   it("uses condition, visit type and worries, and puts purpose overlap first", () => {
-    const questions = buildQuestionList({ condition: "MIBC", visitType: "New diagnosis", worries: ["Cost & insurance"], visitPurpose: "Discuss the likely total cost of the treatment plan" });
+    const questions = buildQuestionList({
+      condition: "MIBC",
+      visitType: "New diagnosis",
+      worries: ["Cost & insurance"],
+      visitPurpose: "Discuss the likely total cost of the treatment plan",
+    });
     expect(questions.some((question) => question.id === "gen-008")).toBe(true);
     const tiers = questionTiers(questions);
     expect(tiers.top).toHaveLength(3);
@@ -95,13 +105,41 @@ describe("reliable fallback rules", () => {
     expect([...tiers.top, ...tiers.ifTime, ...tiers.more]).toHaveLength(questions.length);
   });
   it("excludes surgery and stoma questions not present in visit context", () => {
-    const questions = buildQuestionList({ condition: "MIBC", visitType: "Routine follow-up", worries: [], visitPurpose: "Blood glucose high since chemotherapy cycle two" });
-    expect(questions.some((question) => /stoma|surgery|cystectomy/i.test(question.text))).toBe(false);
+    const questions = buildQuestionList({
+      condition: "MIBC",
+      visitType: "Routine follow-up",
+      worries: [],
+      visitPurpose: "Blood glucose high since chemotherapy cycle two",
+    });
+    expect(questions.some((question) => /stoma|surgery|cystectomy/i.test(question.text))).toBe(
+      false,
+    );
+    const top = questionTiers(questions).top;
+    expect(top.every((question) => /symptom|side effect|contact/i.test(question.text))).toBe(true);
+    expect(top.some((question) => /sexual|intimacy/i.test(question.text))).toBe(false);
   });
   it("deduplicates only the same theme with more than 60 percent word overlap", () => {
-    const first = { text: "Which medicine changes should be made before travel?", theme: "Medicine changes" };
-    expect(sameQuestionMeaning(first, { text: "Before travel, which changes should be made to my medicine?", theme: first.theme })).toBe(true);
-    expect(sameQuestionMeaning(first, { text: "Before travel, which changes should be made to my medicine?", theme: "Daily living" })).toBe(false);
-    expect(sameQuestionMeaning(first, { text: "Which reports should I bring to the doctor?", theme: first.theme })).toBe(false);
+    const first = {
+      text: "Which medicine changes should be made before travel?",
+      theme: "Medicine changes",
+    };
+    expect(
+      sameQuestionMeaning(first, {
+        text: "Before travel, which changes should be made to my medicine?",
+        theme: first.theme,
+      }),
+    ).toBe(true);
+    expect(
+      sameQuestionMeaning(first, {
+        text: "Before travel, which changes should be made to my medicine?",
+        theme: "Daily living",
+      }),
+    ).toBe(false);
+    expect(
+      sameQuestionMeaning(first, {
+        text: "Which reports should I bring to the doctor?",
+        theme: first.theme,
+      }),
+    ).toBe(false);
   });
 });

@@ -154,7 +154,11 @@ function VisitModePage() {
 
         <section className="visit-question" aria-labelledby="current-question">
           <p className="eyebrow mb-4">
-            {tiers.top.includes(question) ? "Top 3 — ask these first" : tiers.ifTime.includes(question) ? "If there's time" : "More ideas"}
+            {tiers.top.includes(question)
+              ? "Top 3 — ask these first"
+              : tiers.ifTime.includes(question)
+                ? "If there's time"
+                : "More ideas"}
             {" · "}For {question.audience ?? questionAudience(question.theme)}
           </p>
           {index === 0 && (

@@ -41,8 +41,8 @@
 
 ## Coach reliability repair
 
-- [ ] Inspect last failure and add private, reason-only diagnostics
-- [ ] Structured OpenAI output, repair and one correction retry with tests
-- [ ] Required visit purpose and shared scored, tiered library/AI lists
-- [ ] Verify browser fallback, persisted lists, sharing and full tests
+- [x] Inspect last failure and add private, reason-only diagnostics — the published 14:20:06 UTC failure stored only code 502, so its finer cause cannot be recovered
+- [x] Structured OpenAI output, repair and one correction retry with tests — preserve the existing 3,000-token allowance and shared 12-second deadline
+- [x] Required visit purpose and shared scored, tiered library/AI lists — purpose relevance and new/abnormal-symptom priorities supplement confirmed condition/type/worry rules
+- [x] Verify browser fallback, persisted lists, sharing and full tests — 106 tests pass; desktop/phone, saved tiers, absent explanations and closed-section print visibility checked; OpenAI calls mocked, no paid call made
 - [ ] Additional fallback scoring criteria await the cut-off sentence

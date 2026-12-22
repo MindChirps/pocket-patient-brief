@@ -17,7 +17,13 @@ import { generateQuestions } from "@/lib/coach.functions";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/patientbrief/fields";
 import { usePatient } from "@/components/patientbrief/provider";
-import { buildQuestionList, sameQuestionMeaning, visitPurposeReady, VISIT_TYPES, WORRY_OPTIONS } from "@/lib/questions";
+import {
+  buildQuestionList,
+  sameQuestionMeaning,
+  visitPurposeReady,
+  VISIT_TYPES,
+  WORRY_OPTIONS,
+} from "@/lib/questions";
 import { todayInputValue } from "@/lib/visits";
 import type { Visit, VisitQuestion } from "@/lib/models";
 
@@ -102,7 +108,8 @@ function PreparePage() {
   });
 
   async function buildList(consent?: Consent) {
-    if (!condition || !visitType || !doctorReady || !date || !visitPurposeReady(visitPurpose)) return;
+    if (!condition || !visitType || !doctorReady || !date || !visitPurposeReady(visitPurpose))
+      return;
     if (busy) return;
     setBusy(true);
     type BuildResult = {
@@ -132,13 +139,22 @@ function PreparePage() {
           const response = await generate({ data: input });
           if (!response.ok) {
             console.error("AI Coach request failed", { code: response.status });
-            return fallbackFor("reason" in response ? response.reason : aiUnavailableReason(response.status));
+            return fallbackFor(
+              "reason" in response ? response.reason : aiUnavailableReason(response.status),
+            );
           }
           return {
             questions: (() => {
               const tailored = asVisitQuestions(response.output);
-              const more = libraryQuestions.filter((question) => !tailored.some((other) => sameQuestionMeaning(question, other))).slice(0, 4);
-              return [...tailored, ...more.map((question) => ({ ...question, tier: "more" as const }))];
+              const more = libraryQuestions
+                .filter(
+                  (question) => !tailored.some((other) => sameQuestionMeaning(question, other)),
+                )
+                .slice(0, 4);
+              return [
+                ...tailored,
+                ...more.map((question) => ({ ...question, tier: "more" as const })),
+              ];
             })(),
             bringList: response.output.bringList,
             redFlagNote: localWarning ?? response.output.redFlagNote,
@@ -165,9 +181,7 @@ function PreparePage() {
       bringList: result.bringList,
       redFlagNote: result.redFlagNote,
       aiStatus: result.aiStatus,
-      ...(result.aiUnavailableReason
-        ? { aiUnavailableReason: result.aiUnavailableReason }
-        : {}),
+      ...(result.aiUnavailableReason ? { aiUnavailableReason: result.aiUnavailableReason } : {}),
       completed: false,
     };
     const saved = update((current) => ({ ...current, visits: [visit, ...current.visits] }));
@@ -379,7 +393,10 @@ function PreparePage() {
                 <ArrowLeft />
                 Back
               </Button>
-              <Button disabled={!condition || !visitPurposeReady(visitPurpose) || busy} onClick={() => setShowConsent(true)}>
+              <Button
+                disabled={!condition || !visitPurposeReady(visitPurpose) || busy}
+                onClick={() => setShowConsent(true)}
+              >
                 Build my question list
                 <ArrowRight />
               </Button>

@@ -52,17 +52,36 @@ export function questionAudience(theme: string): NonNullable<VisitQuestion["audi
   return "doctor";
 }
 
-const stopWords = new Set("a an the i my we our you your me us is are do does did can could should would what which how when for to of in on with about and or this that have has been at from please doctor nurse".split(" "));
+const stopWords = new Set(
+  "a an the i my we our you your me us is are do does did can could should would what which how when for to of in on with about and or this that have has been at from please doctor nurse".split(
+    " ",
+  ),
+);
 function words(text: string): Set<string> {
-  return new Set(text.toLowerCase().replace(/[^a-z0-9]+/g, " ").split(" ").filter((word) => word.length > 2 && !stopWords.has(word)));
+  return new Set(
+    text
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, " ")
+      .split(" ")
+      .filter((word) => word.length > 2 && !stopWords.has(word)),
+  );
 }
-export function sameQuestionMeaning(a: { text: string; theme?: string }, b: { text: string; theme?: string }): boolean {
+export function sameQuestionMeaning(
+  a: { text: string; theme?: string },
+  b: { text: string; theme?: string },
+): boolean {
   const left = words(a.text);
   const right = words(b.text);
   if (a.text.toLowerCase().trim() === b.text.toLowerCase().trim()) return true;
   const shared = [...left].filter((word) => right.has(word)).length;
   const sameTheme = !a.theme || !b.theme || a.theme === b.theme;
-  return sameTheme && left.size > 0 && right.size > 0 && shared / Math.max(left.size, right.size) > 0.6;
+  // These canonical library variants ask the same urgent-symptom question.
+  const urgentSymptoms = (text: string) =>
+    /symptom/i.test(text) && /urgent|medical help/i.test(text);
+  if (sameTheme && urgentSymptoms(a.text) && urgentSymptoms(b.text)) return true;
+  return (
+    sameTheme && left.size > 0 && right.size > 0 && shared / Math.max(left.size, right.size) > 0.6
+  );
 }
 
 export function questionTiers(questions: VisitQuestion[]) {
@@ -70,9 +89,14 @@ export function questionTiers(questions: VisitQuestion[]) {
   const explicit = questions.some((question) => question.tier);
   const top = explicit
     ? ordered.filter((question) => question.tier === "top").slice(0, 3)
-    : ordered.filter((question) => (question.audience ?? questionAudience(question.theme)) === "doctor").slice(0, 3);
+    : ordered
+        .filter((question) => (question.audience ?? questionAudience(question.theme)) === "doctor")
+        .slice(0, 3);
   const rest = ordered.filter((question) => !top.includes(question));
-  const ifTime = (explicit ? rest.filter((question) => question.tier === "ifTime") : rest).slice(0, 5);
+  const ifTime = (explicit ? rest.filter((question) => question.tier === "ifTime") : rest).slice(
+    0,
+    5,
+  );
   return { top, ifTime, more: rest.filter((question) => !ifTime.includes(question)) };
 }
 
@@ -131,16 +155,30 @@ export function buildQuestionList(input: {
         (!input.allowedIds || input.allowedIds.includes(question.id)) &&
         (!(input.visitPurpose !== undefined || input.situation !== undefined) ||
           !/surgery|stoma|cystectomy|bladder removal|urinary diversion/i.test(question.text) ||
-          /surgery|stoma|cystectomy|bladder removal|urinary diversion/i.test(`${input.visitPurpose ?? ""} ${input.situation ?? ""}`)) &&
-        (
-        question.visitTypes.includes(input.visitType) ||
-        (input.visitType === "New symptom / problem" &&
-          question.visitTypes.includes("Routine follow-up"))),
+          /surgery|stoma|cystectomy|bladder removal|urinary diversion/i.test(
+            `${input.visitPurpose ?? ""} ${input.situation ?? ""}`,
+          )) &&
+        (question.visitTypes.includes(input.visitType) ||
+          (input.visitType === "New symptom / problem" &&
+            question.visitTypes.includes("Routine follow-up"))),
     )
     .sort((a, b) => {
-      const purpose = words(`${input.visitPurpose ?? ""} ${input.situation ?? ""}`);
-      const overlap = (question: LibraryQuestion) => [...words(`${question.text} ${question.theme}`)].filter((word) => purpose.has(word)).length;
-      const relevance = overlap(b.question) - overlap(a.question);
+      const context = `${input.visitPurpose ?? ""} ${input.situation ?? ""}`;
+      const purpose = words(context);
+      const overlap = (question: LibraryQuestion) =>
+        [...words(`${question.text} ${question.theme}`)].filter((word) => purpose.has(word)).length;
+      const abnormal =
+        /high|low|abnormal|new|worsening|glucose|blood sugar|bleeding|fever|pain/i.test(context);
+      const relevanceScore = (question: LibraryQuestion) => {
+        let score = overlap(question);
+        if (abnormal && /symptom|urgent/i.test(question.text)) score += 6;
+        if (abnormal && /who|whom/i.test(question.text) && /contact/i.test(question.text))
+          score += 5;
+        if (/chemo|treatment|medicine/i.test(context) && question.theme === "Side effects")
+          score += 3;
+        return score;
+      };
+      const relevance = relevanceScore(b.question) - relevanceScore(a.question);
       if (relevance) return relevance;
       const aWorry = input.worries.includes(a.question.theme) ? 1 : 0;
       const bWorry = input.worries.includes(b.question.theme) ? 1 : 0;
@@ -148,8 +186,20 @@ export function buildQuestionList(input: {
       if (a.conditionSpecific !== b.conditionSpecific) return a.conditionSpecific ? -1 : 1;
       return a.order - b.order;
     });
-  const unique = ranked.filter(({ question }, index) => !ranked.slice(0, index).some(({ question: previous }) => sameQuestionMeaning(question, previous)));
-  const selected = unique.slice(0, 12).map(({ question }): VisitQuestion => ({
+  const unique = ranked.filter(
+    ({ question }, index) =>
+      !ranked
+        .slice(0, index)
+        .some(({ question: previous }) => sameQuestionMeaning(question, previous)),
+  );
+  const doctorFirst = unique
+    .filter(({ question }) => questionAudience(question.theme) === "doctor")
+    .slice(0, 3);
+  const chosen = [
+    ...doctorFirst,
+    ...unique.filter((candidate) => !doctorFirst.includes(candidate)),
+  ].slice(0, 12);
+  const selected = chosen.map(({ question }): VisitQuestion => ({
     id: question.id,
     text: question.text,
     theme: question.theme,
@@ -162,7 +212,13 @@ export function buildQuestionList(input: {
   }));
   const top = selected.filter((question) => question.audience === "doctor").slice(0, 3);
   const rest = selected.filter((question) => !top.includes(question));
-  return [...top.map((question) => ({ ...question, tier: "top" as const })), ...rest.map((question, index) => ({ ...question, tier: index < 5 ? "ifTime" as const : "more" as const }))];
+  return [
+    ...top.map((question) => ({ ...question, tier: "top" as const })),
+    ...rest.map((question, index) => ({
+      ...question,
+      tier: index < 5 ? ("ifTime" as const) : ("more" as const),
+    })),
+  ];
 }
 
 export function orderedQuestions(questions: VisitQuestion[]): VisitQuestion[] {
@@ -179,6 +235,12 @@ export function orderedQuestions(questions: VisitQuestion[]): VisitQuestion[] {
 export function libraryQuestion(id: string): LibraryQuestion | undefined {
   return [...generalQuestions, ...conditionLibraries.flatMap((library) => library.questions)].find(
     (question) => question.id === id,
+  );
+}
+
+export function libraryQuestionByText(text: string): LibraryQuestion | undefined {
+  return [...generalQuestions, ...conditionLibraries.flatMap((library) => library.questions)].find(
+    (question) => question.text === text,
   );
 }
 

@@ -1,6 +1,13 @@
 import { z } from "zod";
 import { profileSchema, type PatientData, type VisitQuestion } from "./models";
-import { VISIT_TYPES, buildQuestionList, libraryCandidates, libraryQuestion, sameQuestionMeaning } from "./questions";
+import {
+  VISIT_TYPES,
+  buildQuestionList,
+  libraryCandidates,
+  libraryQuestion,
+  libraryQuestionByText,
+  sameQuestionMeaning,
+} from "./questions";
 
 const shortText = z.string().max(100);
 export const aiInputSchema = z.strictObject({
@@ -160,7 +167,9 @@ export function makeAiInput(data: PatientData, setup: CoachSetup, consent: Conse
       ? { doctorSpecialty: privateText(setup.doctorSpecialty ?? "") }
       : {}),
     ...(consent.condition ? { condition: privateText(setup.condition) } : {}),
-    ...(consent.statusNote && setup.situation.trim() ? { statusNote: privateText(setup.situation, 200) } : {}),
+    ...(consent.statusNote && setup.situation.trim()
+      ? { statusNote: privateText(setup.situation, 200) }
+      : {}),
     ...(consent.visitPurpose ? { visitPurpose: privateText(setup.visitPurpose ?? "", 300) } : {}),
     ...(consent.currentTreatment ? { currentTreatment } : {}),
     ...(consent.procedures
@@ -219,26 +228,55 @@ export function parseCoachJson(content: string): unknown {
   const start = content.indexOf("{");
   const end = content.lastIndexOf("}");
   if (start < 0 || end < start) throw new Error("JSON parse error");
-  try { return JSON.parse(content.slice(start, end + 1)); }
-  catch { throw new Error("JSON parse error"); }
+  try {
+    return JSON.parse(content.slice(start, end + 1));
+  } catch {
+    throw new Error("JSON parse error");
+  }
 }
 
 /** Enumerated paths and codes only: Zod messages can contain submitted values. */
 export function coachValidationReason(error: unknown): string {
   if (error instanceof z.ZodError) {
     const issue = error.issues[0];
-    const known = new Set(["topQuestions", "ifTime", "bringList", "redFlagNote", "text", "audience", "whyNow", "libraryId"]);
-    const path = issue?.path.filter((part) => typeof part === "string" && known.has(part)).join(".") || "output";
+    const known = new Set([
+      "topQuestions",
+      "ifTime",
+      "bringList",
+      "redFlagNote",
+      "text",
+      "audience",
+      "whyNow",
+      "libraryId",
+    ]);
+    const path =
+      issue?.path.filter((part) => typeof part === "string" && known.has(part)).join(".") ||
+      "output";
     return `${path}: ${issue?.code ?? "invalid"}`;
   }
-  const allowed = ["JSON parse error", "missing topQuestions", "topQuestions length 0", "Only questions are permitted", "Invalid library selection", "Not enough unique library questions", "response truncated", "provider refused", "missing response content", "provider timed out", "provider response error"];
-  return error instanceof Error && allowed.includes(error.message) ? error.message : "output validation error";
+  const allowed = [
+    "JSON parse error",
+    "missing topQuestions",
+    "topQuestions length 0",
+    "Only questions are permitted",
+    "Invalid library selection",
+    "Not enough unique library questions",
+    "response truncated",
+    "provider refused",
+    "missing response content",
+    "provider timed out",
+    "provider response error",
+  ];
+  return error instanceof Error && allowed.includes(error.message)
+    ? error.message
+    : "output validation error";
 }
 
 function concernOutsideSpecialty(input: AiInput): boolean {
   const specialty = (input.doctorSpecialty ?? "").toLowerCase();
   if (!specialty) return false;
-  const concern = `${input.statusNote ?? ""} ${input.visitPurpose ?? ""} ${input.condition ?? ""}`.toLowerCase();
+  const concern =
+    `${input.statusNote ?? ""} ${input.visitPurpose ?? ""} ${input.condition ?? ""}`.toLowerCase();
   if (/blood glucose|blood sugar|\bglucose\b|\bdiabet/.test(concern))
     return !/endocrin|diabet|internal medicine|general|family|primary care/.test(specialty);
   if (/bladder|urothelial|urinary|stoma/.test(concern))
@@ -246,27 +284,36 @@ function concernOutsideSpecialty(input: AiInput): boolean {
   return false;
 }
 export function validateAiOutput(value: unknown, input: AiInput): AiOutput {
-  if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("JSON parse error");
+  if (!value || typeof value !== "object" || Array.isArray(value))
+    throw new Error("JSON parse error");
   const raw = value as Record<string, unknown>;
   if (!Array.isArray(raw["topQuestions"])) throw new Error("missing topQuestions");
   if (!raw["topQuestions"].length) throw new Error("topQuestions length 0");
   const ranked = buildQuestionList({
-    condition: input.condition ?? "", visitType: input.visitType ?? "Routine follow-up",
-    worries: input.worries ?? [], visitPurpose: input.visitPurpose ?? "", situation: input.statusNote ?? "",
+    condition: input.condition ?? "",
+    visitType: input.visitType ?? "Routine follow-up",
+    worries: input.worries ?? [],
+    visitPurpose: input.visitPurpose ?? "",
+    situation: input.statusNote ?? "",
     allowedIds: input.libraryQuestions.map((question) => question.id),
   });
   const used: { text: string; theme?: string }[] = [];
-  const repair = (items: unknown[], top: boolean) => items.flatMap((item) => {
-    const question = (top ? generatedQuestionSchema : supplementQuestionSchema).parse(item);
-    if (!question.text.endsWith("?")) throw new Error("Only questions are permitted");
-    const id = "libraryId" in question ? question.libraryId : null;
-    if (id && !input.libraryQuestions.some((candidate) => candidate.id === id)) throw new Error("Invalid library selection");
-    const library = id ? libraryQuestion(id) : ranked.find((candidate) => sameQuestionMeaning(candidate, question));
-    const candidate = { ...question, whyNow: question.whyNow || library?.whyAsk || "" };
-    if (used.some((previous) => sameQuestionMeaning(previous, candidate))) return [];
-    used.push(candidate);
-    return [candidate];
-  });
+  const repair = (items: unknown[], top: boolean) =>
+    items.flatMap((item) => {
+      const question = (top ? generatedQuestionSchema : supplementQuestionSchema).parse(item);
+      if (!question.text.endsWith("?")) throw new Error("Only questions are permitted");
+      const id = "libraryId" in question ? question.libraryId : null;
+      if (id && !input.libraryQuestions.some((candidate) => candidate.id === id))
+        throw new Error("Invalid library selection");
+      const library = id
+        ? libraryQuestion(id)
+        : (libraryQuestionByText(question.text) ??
+          ranked.find((candidate) => sameQuestionMeaning(candidate, question)));
+      const candidate = { ...question, whyNow: question.whyNow || library?.whyAsk || "" };
+      if (used.some((previous) => sameQuestionMeaning(previous, candidate))) return [];
+      used.push(candidate);
+      return [candidate];
+    });
   const topQuestions = repair(raw["topQuestions"].slice(0, 3), true);
   // Only kept questions participate in subsequent deduplication.
   used.splice(0, used.length, ...topQuestions);
@@ -275,7 +322,12 @@ export function validateAiOutput(value: unknown, input: AiInput): AiOutput {
       if (target.length >= count) break;
       if (top && question.audience !== "doctor") continue;
       if (used.some((previous) => sameQuestionMeaning(previous, question))) continue;
-      const candidate = { text: question.text, audience: question.audience ?? "doctor", whyNow: question.whyAsk ?? "", libraryId: question.id };
+      const candidate = {
+        text: question.text,
+        audience: question.audience ?? "doctor",
+        whyNow: question.whyAsk ?? "",
+        libraryId: question.id,
+      };
       target.push(candidate as ReturnType<typeof repair>[number]);
       used.push(question);
     }
@@ -289,7 +341,8 @@ export function validateAiOutput(value: unknown, input: AiInput): AiOutput {
   const output = aiOutputSchema.parse({
     topQuestions: topQuestions.map(({ text, audience, whyNow }) => ({ text, audience, whyNow })),
     ifTime,
-    bringList: raw["bringList"] ?? [], redFlagNote: raw["redFlagNote"] ?? null,
+    bringList: raw["bringList"] ?? [],
+    redFlagNote: raw["redFlagNote"] ?? null,
   });
   const outsideSpecialty = concernOutsideSpecialty(input);
   const ownershipIndex = output.topQuestions.findIndex(
@@ -298,8 +351,18 @@ export function validateAiOutput(value: unknown, input: AiInput): AiOutput {
         question.text,
       ) && /how soon|when should/i.test(question.text),
   );
-  if ((outsideSpecialty || output.redFlagNote || urgentNote({ ...input, statusNote: `${input.statusNote ?? ""} ${input.visitPurpose ?? ""}` })) && ownershipIndex !== 0) {
-    const glucose = /blood glucose|blood sugar|\bglucose\b/i.test(`${input.statusNote ?? ""} ${input.visitPurpose ?? ""}`);
+  if (
+    (outsideSpecialty ||
+      output.redFlagNote ||
+      urgentNote({
+        ...input,
+        statusNote: `${input.statusNote ?? ""} ${input.visitPurpose ?? ""}`,
+      })) &&
+    ownershipIndex !== 0
+  ) {
+    const glucose = /blood glucose|blood sugar|\bglucose\b/i.test(
+      `${input.statusNote ?? ""} ${input.visitPurpose ?? ""}`,
+    );
     const ownership = output.topQuestions[ownershipIndex] ?? {
       text: `Who should manage ${glucose ? "these blood glucose readings" : "this main concern"}, and how soon should the treating team be contacted?`,
       audience: "doctor" as const,
@@ -313,7 +376,9 @@ export function validateAiOutput(value: unknown, input: AiInput): AiOutput {
     ];
   }
   // The ownership safeguard must not introduce a duplicate supplement.
-  output.ifTime = output.ifTime.filter((question) => !output.topQuestions.some((top) => sameQuestionMeaning(top, question)));
+  output.ifTime = output.ifTime.filter(
+    (question) => !output.topQuestions.some((top) => sameQuestionMeaning(top, question)),
+  );
   used.splice(0, used.length, ...output.topQuestions, ...output.ifTime);
   fill(output.ifTime, 2, false);
   return output;
@@ -343,20 +408,18 @@ export function urgentNote(
   return null;
 }
 export function asVisitQuestions(output: AiOutput): VisitQuestion[] {
-  const top = output.topQuestions.map(
-    (question): VisitQuestion => ({
-      id: `ai-${crypto.randomUUID()}`,
-      text: question.text,
-      theme: "Main concern",
-      whyNow: question.whyNow,
-      audience: question.audience,
-      tier: "top",
-      source: "ai",
-      notCovered: false,
-      starred: false,
-      answer: "",
-    }),
-  );
+  const top = output.topQuestions.map((question): VisitQuestion => ({
+    id: libraryQuestionByText(question.text)?.id ?? `ai-${crypto.randomUUID()}`,
+    text: question.text,
+    theme: "Main concern",
+    whyNow: question.whyNow,
+    audience: question.audience,
+    tier: "top",
+    source: libraryQuestionByText(question.text) ? "library" : "ai",
+    notCovered: false,
+    starred: false,
+    answer: "",
+  }));
   const supplements = output.ifTime.map((question): VisitQuestion => {
     const library = question.libraryId ? libraryQuestion(question.libraryId) : undefined;
     const exactLibrary = library?.text === question.text ? library : undefined;

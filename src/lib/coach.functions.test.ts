@@ -52,7 +52,8 @@ const output = () => ({
     {
       text: "What changes in my blood glucose or symptoms should prompt an urgent call to my treating team?",
       audience: "doctor",
-      whyNow: "The answer tells us which changes around the 200-230 readings require an urgent call.",
+      whyNow:
+        "The answer tells us which changes around the 200-230 readings require an urgent call.",
     },
   ],
   ifTime: libraryCandidates("Bladder Cancer")
@@ -61,7 +62,8 @@ const output = () => ({
       libraryId: q.id,
       text: q.text,
       audience: "doctor",
-      whyNow: "This may supplement the discussion about my new glucose concern during chemotherapy.",
+      whyNow:
+        "This may supplement the discussion about my new glucose concern during chemotherapy.",
     })),
   bringList: ["Sugar readings with dates and times", "Latest reports", "All medicine strips"],
   redFlagNote: null,
@@ -137,9 +139,14 @@ describe("Coach server boundary", () => {
   });
   it("retries invalid JSON once with only the safe validation reason and counts once", async () => {
     mocks.rpc.mockResolvedValue({ data: true, error: null });
-    const fetchMock = vi.fn()
-      .mockResolvedValueOnce(Response.json({ choices: [{ message: { content: "PRIVATE MODEL BODY" } }] }))
-      .mockResolvedValueOnce(Response.json({ choices: [{ message: { content: JSON.stringify(output()) } }] }));
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        Response.json({ choices: [{ message: { content: "PRIVATE MODEL BODY" } }] }),
+      )
+      .mockResolvedValueOnce(
+        Response.json({ choices: [{ message: { content: JSON.stringify(output()) } }] }),
+      );
     vi.stubGlobal("fetch", fetchMock);
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     expect(await generateQuestions({ data: payload() })).toMatchObject({ ok: true });
@@ -148,22 +155,55 @@ describe("Coach server boundary", () => {
     const corrected = JSON.parse(String((fetchMock.mock.calls[1]?.[1] as RequestInit).body));
     expect(corrected.messages.at(-1).content).toContain("JSON parse error");
     expect(corrected.messages.at(-1).content).not.toContain("PRIVATE MODEL BODY");
-    expect(log).toHaveBeenCalledWith("AI Coach response validation failed", { code: 502, reason: "JSON parse error", attempt: 1 });
+    expect(log).toHaveBeenCalledWith("AI Coach response validation failed", {
+      code: 502,
+      reason: "JSON parse error",
+      attempt: 1,
+    });
     expect(JSON.stringify(log.mock.calls)).not.toContain("PRIVATE MODEL BODY");
     expect(JSON.stringify(log.mock.calls)).not.toContain("200-230");
   });
   it("returns the safe last reason after exactly two truncated attempts", async () => {
     mocks.rpc.mockResolvedValue({ data: true, error: null });
-    const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(Response.json({ choices: [{ finish_reason: "length", message: { content: "PRIVATE incomplete content" } }] })));
+    const fetchMock = vi
+      .fn()
+      .mockImplementation(() =>
+        Promise.resolve(
+          Response.json({
+            choices: [
+              { finish_reason: "length", message: { content: "PRIVATE incomplete content" } },
+            ],
+          }),
+        ),
+      );
     vi.stubGlobal("fetch", fetchMock);
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
-    expect(await generateQuestions({ data: payload() })).toMatchObject({ ok: false, status: 502, reason: "response truncated" });
+    expect(await generateQuestions({ data: payload() })).toMatchObject({
+      ok: false,
+      status: 502,
+      reason: "response truncated",
+    });
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(JSON.stringify(log.mock.calls)).not.toContain("PRIVATE");
   });
   it("repairs one question, empty supplements and absent bringList without a retry", async () => {
     mocks.rpc.mockResolvedValue({ data: true, error: null });
-    const fetchMock = vi.fn().mockResolvedValue(Response.json({ choices: [{ message: { content: JSON.stringify({ topQuestions: output().topQuestions.slice(0, 1), ifTime: [] }) } }] }));
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(
+        Response.json({
+          choices: [
+            {
+              message: {
+                content: JSON.stringify({
+                  topQuestions: output().topQuestions.slice(0, 1),
+                  ifTime: [],
+                }),
+              },
+            },
+          ],
+        }),
+      );
     vi.stubGlobal("fetch", fetchMock);
     const result = await generateQuestions({ data: payload() });
     expect(result.ok).toBe(true);
@@ -176,7 +216,10 @@ describe("Coach server boundary", () => {
   });
   it("logs only the provider status code, never the request or response body", async () => {
     mocks.rpc.mockResolvedValue({ data: true, error: null });
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("private body", { status: 401 })));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(new Response("private body", { status: 401 })),
+    );
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     expect(await generateQuestions({ data: payload() })).toMatchObject({ ok: false, status: 401 });
     expect(log).toHaveBeenCalledWith("AI Coach provider request failed", { code: 401 });

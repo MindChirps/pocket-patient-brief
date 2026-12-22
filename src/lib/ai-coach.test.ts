@@ -37,7 +37,8 @@ const validOutput = (): AiOutput => ({
     {
       text: "Which records should I bring for a second opinion?",
       audience: "doctor",
-      whyNow: "The records let the doctor compare the current treatment with the proposed alternatives.",
+      whyNow:
+        "The records let the doctor compare the current treatment with the proposed alternatives.",
     },
     {
       text: "How soon should I arrange the second opinion?",
@@ -190,9 +191,12 @@ describe("Step 4 consent and privacy", () => {
       }).success,
     ).toBe(false);
   });
-  it.each(["ageRange", "sex", "visitType", "speakerRelation"])("rejects invalid %s enums", (key) => {
-    expect(aiInputSchema.safeParse({ ...input(), [key]: "invalid" }).success).toBe(false);
-  });
+  it.each(["ageRange", "sex", "visitType", "speakerRelation"])(
+    "rejects invalid %s enums",
+    (key) => {
+      expect(aiInputSchema.safeParse({ ...input(), [key]: "invalid" }).success).toBe(false);
+    },
+  );
   it.each([
     ["condition", 100],
     ["statusNote", 200],
@@ -229,7 +233,12 @@ describe("concern-first output", () => {
   it("normalizes short top and supplementary lists to three and at least two", () => {
     expect(validateAiOutput(validOutput(), input()).topQuestions).toHaveLength(3);
     expect(aiOutputSchema.safeParse({ ...validOutput(), ifTime: [] }).success).toBe(false);
-    expect(validateAiOutput({ ...validOutput(), topQuestions: validOutput().topQuestions.slice(0, 2), ifTime: [] }, input()).topQuestions).toHaveLength(3);
+    expect(
+      validateAiOutput(
+        { ...validOutput(), topQuestions: validOutput().topQuestions.slice(0, 2), ifTime: [] },
+        input(),
+      ).topQuestions,
+    ).toHaveLength(3);
     expect(validateAiOutput({ ...validOutput(), ifTime: [] }, input()).ifTime).toHaveLength(2);
     expect(
       aiOutputSchema.safeParse({
@@ -249,7 +258,10 @@ describe("concern-first output", () => {
     const valid = validOutput();
     const wrongAudience = {
       ...valid,
-      topQuestions: [{ ...valid.topQuestions[0]!, audience: "family" }, ...valid.topQuestions.slice(1)],
+      topQuestions: [
+        { ...valid.topQuestions[0]!, audience: "family" },
+        ...valid.topQuestions.slice(1),
+      ],
     };
     expect(aiOutputSchema.safeParse(wrongAudience).success).toBe(false);
     const nurseTopQuestion = {
@@ -283,7 +295,9 @@ describe("concern-first output", () => {
     };
     const repaired = validateAiOutput(repeated, input());
     expect(repaired.topQuestions).toHaveLength(3);
-    expect(repaired.topQuestions.some((question) => question.text === repeated.topQuestions[1]?.text)).toBe(false);
+    expect(
+      repaired.topQuestions.some((question) => question.text === repeated.topQuestions[1]?.text),
+    ).toBe(false);
   });
   it("puts a who-and-how-soon question first for an urgent or cross-specialty concern", () => {
     const outsideInput = makeAiInput(
@@ -317,12 +331,26 @@ describe("concern-first output", () => {
     vi.unstubAllGlobals();
   });
   it("strips fences and surrounding text before parsing without changing the JSON", () => {
-    expect(parseCoachJson("Here is the answer:\n```json\n" + JSON.stringify(validOutput()) + "\n``` Done.")).toEqual(validOutput());
+    expect(
+      parseCoachJson(
+        "Here is the answer:\n```json\n" + JSON.stringify(validOutput()) + "\n``` Done.",
+      ),
+    ).toEqual(validOutput());
     expect(() => parseCoachJson("not JSON")).toThrow("JSON parse error");
   });
   it.each([1, 2, 4])("repairs %i main questions and defaults absent optional fields", (count) => {
     const questions = validOutput().topQuestions;
-    const topQuestions = count === 4 ? [...questions, { text: "What support can help with travel to a second opinion?", audience: "doctor", whyNow: "" }] : questions.slice(0, count);
+    const topQuestions =
+      count === 4
+        ? [
+            ...questions,
+            {
+              text: "What support can help with travel to a second opinion?",
+              audience: "doctor",
+              whyNow: "",
+            },
+          ]
+        : questions.slice(0, count);
     const repaired = validateAiOutput({ topQuestions, ifTime: [] }, input());
     expect(repaired.topQuestions).toHaveLength(3);
     expect(repaired.ifTime).toHaveLength(2);
@@ -339,17 +367,34 @@ describe("concern-first output", () => {
     expect(repaired.ifTime[0]?.whyNow).toBe(libraryCandidates("MIBC")[0]?.whyAsk);
   });
   it("trims supplementary extras to five unique questions", () => {
-    const ifTime = libraryCandidates("MIBC").slice(0, 8).map((question) => ({ text: question.text, audience: "doctor", whyNow: question.whyAsk, libraryId: question.id }));
+    const ifTime = libraryCandidates("MIBC")
+      .slice(0, 8)
+      .map((question) => ({
+        text: question.text,
+        audience: "doctor",
+        whyNow: question.whyAsk,
+        libraryId: question.id,
+      }));
     expect(validateAiOutput({ ...validOutput(), ifTime }, input()).ifTime).toHaveLength(5);
   });
   it("does not log unsafe error messages or unknown field values", () => {
-    expect(coachValidationReason(new Error("PRIVATE patient value"))).toBe("output validation error");
-    const invalid = aiOutputSchema.safeParse({ ...validOutput(), "PRIVATE patient value": "SECRET" });
+    expect(coachValidationReason(new Error("PRIVATE patient value"))).toBe(
+      "output validation error",
+    );
+    const invalid = aiOutputSchema.safeParse({
+      ...validOutput(),
+      "PRIVATE patient value": "SECRET",
+    });
     expect(invalid.success).toBe(false);
-    if (!invalid.success) expect(coachValidationReason(invalid.error)).toBe("output: unrecognized_keys");
+    if (!invalid.success)
+      expect(coachValidationReason(invalid.error)).toBe("output: unrecognized_keys");
   });
   it("does not invent an optional situation or use worries as the visit purpose", () => {
-    const payload = makeAiInput(emptyData(), { ...setup, situation: "", visitPurpose: "Discuss my new symptoms" }, defaultConsent());
+    const payload = makeAiInput(
+      emptyData(),
+      { ...setup, situation: "", visitPurpose: "Discuss my new symptoms" },
+      defaultConsent(),
+    );
     expect(payload).not.toHaveProperty("statusNote");
     expect(payload.visitPurpose).toBe("Discuss my new symptoms");
   });

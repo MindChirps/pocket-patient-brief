@@ -246,7 +246,9 @@ function QuestionListPage() {
           <p>
             {visit.visitType} · {visit.condition || "Condition not recorded"}
           </p>
-          {visit.visitPurpose?.trim() && <p className="mt-2">Visit purpose: {visit.visitPurpose}</p>}
+          {visit.visitPurpose?.trim() && (
+            <p className="mt-2">Visit purpose: {visit.visitPurpose}</p>
+          )}
           {visit.situation?.trim() && <p className="mt-2">Where things stand: {visit.situation}</p>}
         </header>
 

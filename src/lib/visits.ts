@@ -5,16 +5,23 @@ import { questionAudience, questionTiers } from "@/lib/questions";
 function tierText(visit: Visit, withAnswers: boolean): string[] {
   const tiers = questionTiers(visit.questions);
   const lines: string[] = [];
-  for (const [title, questions] of [["TOP 3 — ASK THESE FIRST", tiers.top], ["IF THERE'S TIME", tiers.ifTime], ["MORE IDEAS", tiers.more]] as const) {
+  for (const [title, questions] of [
+    ["TOP 3 — ASK THESE FIRST", tiers.top],
+    ["IF THERE'S TIME", tiers.ifTime],
+    ["MORE IDEAS", tiers.more],
+  ] as const) {
     if (!questions.length) continue;
     lines.push(title);
     for (const audience of ["doctor", "nurse", "billing", "pharmacist"] as const) {
-      const group = questions.filter((question) => (question.audience ?? questionAudience(question.theme)) === audience);
+      const group = questions.filter(
+        (question) => (question.audience ?? questionAudience(question.theme)) === audience,
+      );
       if (!group.length) continue;
       lines.push(`For ${audience}`);
       for (const question of group) {
         lines.push(`${question.starred ? "★ " : ""}${question.text}`);
-        if (withAnswers) lines.push(`Answer / note: ${question.answer?.trim() || "No note recorded"}`);
+        if (withAnswers)
+          lines.push(`Answer / note: ${question.answer?.trim() || "No note recorded"}`);
         if (withAnswers && question.notCovered) lines.push("Doctor didn't cover this.");
         lines.push("");
       }

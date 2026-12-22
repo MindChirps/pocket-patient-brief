@@ -99,7 +99,9 @@ function VisitSummaryPage() {
           <p>
             {visit.visitType} · {visit.condition || "Condition not recorded"}
           </p>
-          {visit.visitPurpose?.trim() && <p className="mt-2">Visit purpose: {visit.visitPurpose}</p>}
+          {visit.visitPurpose?.trim() && (
+            <p className="mt-2">Visit purpose: {visit.visitPurpose}</p>
+          )}
           {visit.situation?.trim() && <p className="mt-2">Where things stand: {visit.situation}</p>}
         </header>
 
@@ -125,19 +127,20 @@ function VisitSummaryPage() {
           </section>
         )}
 
-        <QuestionTiers questions={visit.questions} renderQuestion={(question) => (
-              <article
-                className="summary-answer"
-                key={question.id}
-                data-uncovered={question.notCovered}
-              >
-                <p className="font-medium">
-                  {question.text}
-                </p>
-                {question.notCovered && <p className="uncovered-label">Doctor didn't cover this</p>}
-                <p className="answer-text">{question.answer?.trim() || "No note recorded"}</p>
-              </article>
-        )} />
+        <QuestionTiers
+          questions={visit.questions}
+          renderQuestion={(question) => (
+            <article
+              className="summary-answer"
+              key={question.id}
+              data-uncovered={question.notCovered}
+            >
+              <p className="font-medium">{question.text}</p>
+              {question.notCovered && <p className="uncovered-label">Doctor didn't cover this</p>}
+              <p className="answer-text">{question.answer?.trim() || "No note recorded"}</p>
+            </article>
+          )}
+        />
         <p className="paper-footer text-sm text-muted-foreground mt-6">{disclaimer}</p>
       </div>
       <VisitFeedback key={visit.id} visitType={visit.visitType} />
