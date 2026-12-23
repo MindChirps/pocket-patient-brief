@@ -45,4 +45,5 @@
 - [x] Structured OpenAI output, repair and one correction retry with tests — preserve the existing 3,000-token allowance and shared 12-second deadline
 - [x] Required visit purpose and shared scored, tiered library/AI lists — purpose relevance and new/abnormal-symptom priorities supplement confirmed condition/type/worry rules
 - [x] Verify browser fallback, persisted lists, sharing and full tests — 106 tests pass; desktop/phone, saved tiers, absent explanations and closed-section print visibility checked; OpenAI calls mocked, no paid call made
-- [ ] Additional fallback scoring criteria await the cut-off sentence
+- [x] Finish supplied scoring criteria, Brief prerequisites and library cleanup — condition/type/worries/purpose, priority and reviewed ties; recorded-context gates and duplicate removal
+- [x] Run and report live AI, library-only and forced-invalid-response cases — live HTTP 200, exact-case mocked repair/retry and two-failure fallback, desktop/phone lists and persistence; 110 tests pass

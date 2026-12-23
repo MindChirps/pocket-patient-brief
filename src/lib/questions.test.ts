@@ -7,18 +7,26 @@ import {
   sameQuestionMeaning,
   questionTiers,
   visitPurposeReady,
+  compareLibraryQuality,
+  libraryCandidates,
+  meetsRequirements,
 } from "@/lib/questions";
 import type { VisitQuestion } from "@/lib/models";
 
 const all = [...general, ...mibc];
 
 describe("question libraries", () => {
-  it("contains 25 general and 25 MIBC draft questions with no reviewer", () => {
+  it("keeps unique stable IDs and explained, honestly labelled library entries", () => {
     expect(general).toHaveLength(25);
-    expect(mibc).toHaveLength(25);
+    expect(mibc).toHaveLength(24);
     expect(all.every((question) => question.status === "draft")).toBe(true);
     expect(all.every((question) => question.reviewedBy === null)).toBe(true);
-    expect(new Set(all.map((question) => question.id)).size).toBe(50);
+    expect(new Set(all.map((question) => question.id)).size).toBe(all.length);
+    expect(all.every((question) => question.whyAsk.trim().length > 0)).toBe(true);
+    expect(all.some((question) => question.id === "mibc-018")).toBe(false);
+    for (let i = 0; i < all.length; i++) {
+      for (let j = 0; j < i; j++) expect(sameQuestionMeaning(all[i]!, all[j]!)).toBe(false);
+    }
   });
 
   it("builds 12 unique library-only questions for a condition and visit", () => {
@@ -38,6 +46,7 @@ describe("question libraries", () => {
       condition: "Urothelial Bladder Carcinoma- MIBC",
       visitType: "New diagnosis",
       worries: ["Cost & insurance", "Government schemes", "Clinical trials"],
+      procedures: ["Radical cystectomy"],
     });
     expect(questions.map((question) => question.id)).toEqual(
       expect.arrayContaining(["gen-008", "gen-011", "mibc-019", "mibc-020", "mibc-021"]),
@@ -83,6 +92,67 @@ describe("question reordering", () => {
 });
 
 describe("reliable fallback rules", () => {
+  it("ranks higher priority first and reviewed status next without outranking relevance", () => {
+    const question = general[0]!;
+    expect(
+      compareLibraryQuality(
+        { ...question, status: "draft", priority: 2 },
+        { ...question, status: "reviewed", priority: 1 },
+      ),
+    ).toBeLessThan(0);
+    expect(
+      compareLibraryQuality({ ...question, status: "reviewed" }, { ...question, status: "draft" }),
+    ).toBeLessThan(0);
+    expect(
+      compareLibraryQuality({ ...question, status: "draft" }, { ...question, status: "draft" }),
+    ).toBe(0);
+  });
+  it("unlocks prerequisites only from Brief procedures or conditions on every selection path", () => {
+    const stoma = {
+      ...mibc.find((question) => question.id === "mibc-023")!,
+      status: "draft" as const,
+    };
+    const surgery = {
+      ...mibc.find((question) => question.id === "mibc-022")!,
+      status: "draft" as const,
+    };
+    expect(meetsRequirements(stoma, { condition: "Bladder cancer" })).toBe(false);
+    expect(
+      meetsRequirements(stoma, { condition: "Bladder cancer", procedures: ["Cystectomy"] }),
+    ).toBe(false);
+    expect(
+      meetsRequirements(stoma, { condition: "Bladder cancer", otherConditions: ["Urostomy"] }),
+    ).toBe(true);
+    expect(meetsRequirements(surgery, { condition: "Bladder cancer", procedures: ["TURBT"] })).toBe(
+      true,
+    );
+    const plain = buildQuestionList({
+      condition: "Bladder cancer",
+      visitType: "Routine follow-up",
+      worries: ["Daily living & caregiving"],
+      visitPurpose: "Questions about stoma after surgery",
+    });
+    expect(plain.some((question) => question.id === stoma.id || question.id === surgery.id)).toBe(
+      false,
+    );
+    const matched = buildQuestionList({
+      condition: "Bladder cancer",
+      visitType: "Routine follow-up",
+      worries: ["Daily living & caregiving"],
+      procedures: ["Cystectomy", "Ileal conduit stoma"],
+    });
+    expect(matched.map((question) => question.id)).toEqual(
+      expect.arrayContaining([stoma.id, surgery.id]),
+    );
+    expect(libraryCandidates("Bladder cancer").some((question) => question.id === stoma.id)).toBe(
+      false,
+    );
+    expect(
+      libraryCandidates("Bladder cancer", { procedures: ["Stoma"] }).some(
+        (question) => question.id === stoma.id,
+      ),
+    ).toBe(true);
+  });
   it("requires at least ten trimmed characters of visit purpose", () => {
     expect(visitPurposeReady("123456789")).toBe(false);
     expect(visitPurposeReady(" 123456789 ")).toBe(false);

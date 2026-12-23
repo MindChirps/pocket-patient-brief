@@ -125,6 +125,8 @@ function PreparePage() {
       worries: goals,
       visitPurpose: visitPurpose.trim(),
       situation: situation.trim(),
+      procedures: data.procedures.map((procedure) => procedure.name),
+      otherConditions: data.conditions.map((item) => item.name),
     });
     const fallbackFor = (reason: string): BuildResult => ({
       questions: libraryQuestions,

@@ -7,6 +7,7 @@ import {
   libraryQuestion,
   libraryQuestionByText,
   sameQuestionMeaning,
+  meetsRequirements,
 } from "./questions";
 
 const shortText = z.string().max(100);
@@ -200,9 +201,12 @@ export function makeAiInput(data: PatientData, setup: CoachSetup, consent: Conse
     ...(consent.visitType ? { visitType: setup.visitType } : {}),
     ...(consent.worries ? { worries: setup.worries.map((w) => privateText(w)) } : {}),
     // The library is public static text, never user-entered questions or notes.
-    libraryQuestions: libraryCandidates(consent.condition ? setup.condition : "").map(
-      ({ id, text }) => ({ id, text }),
-    ),
+    libraryQuestions: libraryCandidates(consent.condition ? setup.condition : "", {
+      procedures: consent.procedures ? data.procedures.map((item) => privateText(item.name)) : [],
+      otherConditions: consent.otherConditions
+        ? data.conditions.map((item) => privateText(item.name))
+        : [],
+    }).map(({ id, text }) => ({ id, text })),
   });
 }
 const generatedQuestionSchema = z.strictObject({
@@ -296,6 +300,8 @@ export function validateAiOutput(value: unknown, input: AiInput): AiOutput {
     visitPurpose: input.visitPurpose ?? "",
     situation: input.statusNote ?? "",
     allowedIds: input.libraryQuestions.map((question) => question.id),
+    procedures: input.procedures ?? [],
+    otherConditions: input.otherConditions ?? [],
   });
   const used: { text: string; theme?: string }[] = [];
   const repair = (items: unknown[], top: boolean) =>
@@ -303,7 +309,17 @@ export function validateAiOutput(value: unknown, input: AiInput): AiOutput {
       const question = (top ? generatedQuestionSchema : supplementQuestionSchema).parse(item);
       if (!question.text.endsWith("?")) throw new Error("Only questions are permitted");
       const id = "libraryId" in question ? question.libraryId : null;
-      if (id && !input.libraryQuestions.some((candidate) => candidate.id === id))
+      const referenced = id ? libraryQuestion(id) : undefined;
+      if (
+        id &&
+        (!input.libraryQuestions.some((candidate) => candidate.id === id) ||
+          !referenced ||
+          !meetsRequirements(referenced, {
+            condition: input.condition ?? "",
+            procedures: input.procedures ?? [],
+            otherConditions: input.otherConditions ?? [],
+          }))
+      )
         throw new Error("Invalid library selection");
       const library = id
         ? libraryQuestion(id)
@@ -395,7 +411,7 @@ export function urgentNote(
   if (emergency)
     return `These symptoms can need urgent care: chest pain, trouble breathing, sudden weakness, confusion or thoughts of self-harm. Contact your doctor or emergency services now${emergencySuffix}. Do not wait for this question list.`;
   if (
-    /blood glucose|blood sugar|\bglucose\b/i.test(concern) &&
+    /blood glucose|blood sugar|\bglucose\b|\bsugar\b/i.test(concern) &&
     /high|low|raised|elevated|abnormal|\d{2,3}\s*[-–]\s*\d{2,3}/i.test(concern)
   )
     return `Your note mentions an abnormal blood glucose reading. Contact your treating team soon rather than waiting for a routine visit. Seek urgent care now${emergencySuffix} for confusion, fainting, persistent vomiting, deep or rapid breathing, or severe weakness.`;

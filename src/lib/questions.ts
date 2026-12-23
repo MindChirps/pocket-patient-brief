@@ -33,6 +33,9 @@ export type LibraryQuestion = {
   whyAsk: string;
   reviewedBy: string | null;
   status: "draft" | "reviewed";
+  /** Higher values win ties after purpose, worries and condition relevance. */
+  priority?: number;
+  requires?: string[];
 };
 
 type Candidate = {
@@ -40,6 +43,13 @@ type Candidate = {
   conditionSpecific: boolean;
   order: number;
 };
+
+export function compareLibraryQuality(a: LibraryQuestion, b: LibraryQuestion): number {
+  return (
+    (b.priority ?? 0) - (a.priority ?? 0) ||
+    (a.status === b.status ? 0 : a.status === "reviewed" ? -1 : 1)
+  );
+}
 
 export function visitPurposeReady(value: string): boolean {
   return value.trim().length >= 10;
@@ -123,8 +133,34 @@ export function findConditionLibrary(condition: string) {
   );
 }
 
-export function libraryCandidates(condition: string): LibraryQuestion[] {
-  return [...(findConditionLibrary(condition)?.questions ?? []), ...generalQuestions].slice(0, 60);
+export function meetsRequirements(
+  question: LibraryQuestion,
+  context: { condition: string; procedures?: string[]; otherConditions?: string[] },
+): boolean {
+  const recorded = [
+    context.condition,
+    ...(context.procedures ?? []),
+    ...(context.otherConditions ?? []),
+  ]
+    .join(" ")
+    .toLowerCase();
+  return (question.requires ?? []).every((requirement) => {
+    if (requirement === "surgery")
+      return /\bsurgery\b|\boperation\b|cystectomy|turbt|resection|bladder removal|urinary diversion|urostomy/i.test(
+        recorded,
+      );
+    if (requirement === "stoma") return /stoma|ostomy|ileal conduit/i.test(recorded);
+    return recorded.includes(requirement.toLowerCase());
+  });
+}
+
+export function libraryCandidates(
+  condition: string,
+  context?: { procedures?: string[]; otherConditions?: string[] },
+): LibraryQuestion[] {
+  return [...(findConditionLibrary(condition)?.questions ?? []), ...generalQuestions]
+    .filter((question) => meetsRequirements(question, { condition, ...context }))
+    .slice(0, 60);
 }
 
 /** Deterministic library-only coach: worries first, then condition questions, with general questions filling gaps. */
@@ -135,6 +171,8 @@ export function buildQuestionList(input: {
   visitPurpose?: string;
   situation?: string;
   allowedIds?: string[];
+  procedures?: string[];
+  otherConditions?: string[];
 }): VisitQuestion[] {
   const condition = findConditionLibrary(input.condition);
   const candidates: Candidate[] = [
@@ -153,11 +191,7 @@ export function buildQuestionList(input: {
     .filter(
       ({ question }) =>
         (!input.allowedIds || input.allowedIds.includes(question.id)) &&
-        (!(input.visitPurpose !== undefined || input.situation !== undefined) ||
-          !/surgery|stoma|cystectomy|bladder removal|urinary diversion/i.test(question.text) ||
-          /surgery|stoma|cystectomy|bladder removal|urinary diversion/i.test(
-            `${input.visitPurpose ?? ""} ${input.situation ?? ""}`,
-          )) &&
+        meetsRequirements(question, input) &&
         (question.visitTypes.includes(input.visitType) ||
           (input.visitType === "New symptom / problem" &&
             question.visitTypes.includes("Routine follow-up"))),
@@ -168,7 +202,7 @@ export function buildQuestionList(input: {
       const overlap = (question: LibraryQuestion) =>
         [...words(`${question.text} ${question.theme}`)].filter((word) => purpose.has(word)).length;
       const abnormal =
-        /high|low|abnormal|new|worsening|glucose|blood sugar|bleeding|fever|pain/i.test(context);
+        /high|low|abnormal|new|worsening|glucose|\bsugar\b|bleeding|fever|pain/i.test(context);
       const relevanceScore = (question: LibraryQuestion) => {
         let score = overlap(question);
         if (abnormal && /symptom|urgent/i.test(question.text)) score += 6;
@@ -184,6 +218,8 @@ export function buildQuestionList(input: {
       const bWorry = input.worries.includes(b.question.theme) ? 1 : 0;
       if (aWorry !== bWorry) return bWorry - aWorry;
       if (a.conditionSpecific !== b.conditionSpecific) return a.conditionSpecific ? -1 : 1;
+      const quality = compareLibraryQuality(a.question, b.question);
+      if (quality) return quality;
       return a.order - b.order;
     });
   const unique = ranked.filter(

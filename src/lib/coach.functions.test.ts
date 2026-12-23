@@ -1,8 +1,8 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import { webcrypto } from "node:crypto";
-import { makeAiInput, defaultConsent } from "./ai-coach";
+import { makeAiInput, defaultConsent, withLibraryFallback, urgentNote } from "./ai-coach";
 import { emptyData } from "./models";
-import { libraryCandidates } from "./questions";
+import { libraryCandidates, buildQuestionList } from "./questions";
 const mocks = vi.hoisted(() => ({ rpc: vi.fn(), insert: vi.fn() }));
 vi.mock("@tanstack/react-start", () => ({
   createServerFn: () => ({
@@ -83,6 +83,73 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 describe("Coach server boundary", () => {
+  it("repairs, retries and falls back for the exact random-sugar case without paid simulation calls", async () => {
+    const data = emptyData();
+    data.profile.isCaregiver = false;
+    const setup = {
+      condition: "Bladder cancer",
+      doctorSpecialty: "Gastroenterologist",
+      visitPurpose: "Random sugar 200-230 since 2nd chemo cycle",
+      situation: "",
+      visitType: "New symptom / problem",
+      worries: [],
+    };
+    const input = makeAiInput(data, setup, defaultConsent());
+    mocks.rpc.mockResolvedValue({ data: true, error: null });
+    const response = (content: string) => Response.json({ choices: [{ message: { content } }] });
+    const short = JSON.stringify({ topQuestions: output().topQuestions.slice(0, 1), ifTime: [] });
+    const provider = vi.fn().mockImplementation(() => Promise.resolve(response(short)));
+    vi.stubGlobal("fetch", provider);
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const repaired = await generateQuestions({ data: input });
+    expect(repaired.ok).toBe(true);
+    if (repaired.ok) {
+      expect(repaired.output.topQuestions).toHaveLength(3);
+      expect(repaired.output.ifTime).toHaveLength(2);
+      expect(repaired.output.bringList).toEqual([]);
+    }
+    expect(provider).toHaveBeenCalledTimes(1);
+    provider
+      .mockReset()
+      .mockResolvedValueOnce(response("bad JSON"))
+      .mockResolvedValueOnce(response(short));
+    expect(await generateQuestions({ data: input })).toMatchObject({ ok: true });
+    expect(provider).toHaveBeenCalledTimes(2);
+    provider.mockReset().mockImplementation(() => Promise.resolve(response("bad JSON")));
+    const fallback = buildQuestionList(setup);
+    let failed: Awaited<ReturnType<typeof generateQuestions>> | undefined;
+    const result = await withLibraryFallback(
+      async () => {
+        failed = await generateQuestions({ data: input });
+        if (!failed.ok)
+          return {
+            questions: fallback,
+            reason: "reason" in failed ? failed.reason : "request failed",
+          };
+        throw new Error("Expected the deliberate bad response to fail");
+      },
+      (reason) => ({ questions: fallback, reason }),
+    );
+    expect(provider).toHaveBeenCalledTimes(2);
+    expect(failed).toMatchObject({ ok: false, status: 502, reason: "JSON parse error" });
+    expect(result.questions).toEqual(fallback);
+    expect(result.reason).toBe("JSON parse error");
+    expect(JSON.stringify(log.mock.calls)).not.toContain("200-230");
+    if (process.env["COACH_TEST_REPORT"] === "1")
+      console.log(
+        "CASE_SIMULATION=" +
+          JSON.stringify({
+            failed,
+            result,
+            redFlagNote: urgentNote({ statusNote: setup.visitPurpose, country: "India" }),
+            checks: {
+              shortAnswerRepaired: true,
+              correctionRetrySucceeded: true,
+              twoBadAnswersFellBack: true,
+            },
+          }),
+      );
+  });
   it("refuses unknown library IDs before any database or provider call", async () => {
     const input = payload();
     const first = input.libraryQuestions[0];
@@ -165,17 +232,15 @@ describe("Coach server boundary", () => {
   });
   it("returns the safe last reason after exactly two truncated attempts", async () => {
     mocks.rpc.mockResolvedValue({ data: true, error: null });
-    const fetchMock = vi
-      .fn()
-      .mockImplementation(() =>
-        Promise.resolve(
-          Response.json({
-            choices: [
-              { finish_reason: "length", message: { content: "PRIVATE incomplete content" } },
-            ],
-          }),
-        ),
-      );
+    const fetchMock = vi.fn().mockImplementation(() =>
+      Promise.resolve(
+        Response.json({
+          choices: [
+            { finish_reason: "length", message: { content: "PRIVATE incomplete content" } },
+          ],
+        }),
+      ),
+    );
     vi.stubGlobal("fetch", fetchMock);
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     expect(await generateQuestions({ data: payload() })).toMatchObject({
@@ -188,22 +253,20 @@ describe("Coach server boundary", () => {
   });
   it("repairs one question, empty supplements and absent bringList without a retry", async () => {
     mocks.rpc.mockResolvedValue({ data: true, error: null });
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValue(
-        Response.json({
-          choices: [
-            {
-              message: {
-                content: JSON.stringify({
-                  topQuestions: output().topQuestions.slice(0, 1),
-                  ifTime: [],
-                }),
-              },
+    const fetchMock = vi.fn().mockResolvedValue(
+      Response.json({
+        choices: [
+          {
+            message: {
+              content: JSON.stringify({
+                topQuestions: output().topQuestions.slice(0, 1),
+                ifTime: [],
+              }),
             },
-          ],
-        }),
-      );
+          },
+        ],
+      }),
+    );
     vi.stubGlobal("fetch", fetchMock);
     const result = await generateQuestions({ data: payload() });
     expect(result.ok).toBe(true);

@@ -58,6 +58,20 @@ const validOutput = (): AiOutput => ({
   redFlagNote: null,
 });
 describe("Step 4 consent and privacy", () => {
+  it("withholds prerequisite questions when Brief procedures are not separately consented", () => {
+    const data = emptyData();
+    data.procedures = [{ id: "procedure", name: "Cystectomy with ileal conduit stoma" }];
+    expect(
+      makeAiInput(data, setup, defaultConsent()).libraryQuestions.some(
+        (question) => question.id === "mibc-023",
+      ),
+    ).toBe(true);
+    expect(
+      makeAiInput(data, setup, { ...defaultConsent(), procedures: false }).libraryQuestions.some(
+        (question) => question.id === "mibc-023",
+      ),
+    ).toBe(false);
+  });
   it("leaves generic medicines unticked by default and excludes names and visit identifiers", () => {
     const data = emptyData();
     data.profile.preferredName = "Private Person";

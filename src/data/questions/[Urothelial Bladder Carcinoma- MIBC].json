@@ -28,6 +28,7 @@
   },
   {
     "id": "mibc-004",
+    "requires": ["surgery"],
     "text": "Does my TURBT report give enough information to plan treatment?",
     "theme": "Tests & results",
     "visitTypes": ["New diagnosis", "Second opinion", "Test results"],
@@ -37,6 +38,7 @@
   },
   {
     "id": "mibc-005",
+    "requires": ["surgery"],
     "text": "What are the possible benefits and risks of removing the bladder?",
     "theme": "Treatment options",
     "visitTypes": ["New diagnosis", "Second opinion", "Treatment change"],
@@ -55,6 +57,7 @@
   },
   {
     "id": "mibc-007",
+    "requires": ["surgery"],
     "text": "How do bladder removal and bladder-preserving treatment compare for me?",
     "theme": "Treatment options",
     "visitTypes": ["New diagnosis", "Second opinion", "Treatment change"],
@@ -64,6 +67,7 @@
   },
   {
     "id": "mibc-008",
+    "requires": ["surgery"],
     "text": "If my bladder is removed, what urinary diversion choices would I have?",
     "theme": "Treatment options",
     "visitTypes": ["New diagnosis", "Second opinion", "Treatment change"],
@@ -91,6 +95,7 @@
   },
   {
     "id": "mibc-011",
+    "requires": ["surgery"],
     "text": "Would chemotherapy before surgery be useful in my case?",
     "theme": "Treatment options",
     "visitTypes": ["New diagnosis", "Second opinion", "Treatment change"],
@@ -153,16 +158,8 @@
     "status": "draft"
   },
   {
-    "id": "mibc-018",
-    "text": "What side effects should I expect from the bladder cancer treatment you suggest?",
-    "theme": "Side effects",
-    "visitTypes": ["New diagnosis", "Treatment change", "Routine follow-up"],
-    "whyAsk": "This helps you recognise and prepare for treatment-related changes.",
-    "reviewedBy": null,
-    "status": "draft"
-  },
-  {
     "id": "mibc-019",
+    "requires": ["surgery"],
     "text": "What is the likely cost of surgery, chemotherapy and follow-up care?",
     "theme": "Cost & insurance",
     "visitTypes": ["New diagnosis", "Second opinion", "Treatment change"],
@@ -172,6 +169,7 @@
   },
   {
     "id": "mibc-020",
+    "requires": ["surgery"],
     "text": "Are bladder cancer surgery or chemotherapy packages available under PM-JAY here?",
     "theme": "Government schemes",
     "visitTypes": ["New diagnosis", "Second opinion", "Treatment change"],
@@ -190,6 +188,7 @@
   },
   {
     "id": "mibc-022",
+    "requires": ["surgery"],
     "text": "What help will I need at home after surgery or during chemotherapy?",
     "theme": "Daily living & caregiving",
     "visitTypes": ["New diagnosis", "Treatment change", "Routine follow-up"],
@@ -199,6 +198,7 @@
   },
   {
     "id": "mibc-023",
+    "requires": ["stoma"],
     "text": "Can a stoma nurse teach me and my caregiver how to manage daily care?",
     "theme": "Daily living & caregiving",
     "visitTypes": ["New diagnosis", "Treatment change", "Routine follow-up"],

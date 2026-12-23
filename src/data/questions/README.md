@@ -34,5 +34,9 @@ New questions must use `"status": "draft"` and `"reviewedBy": null`. A qualified
 - `whyAsk`: a short, neutral explanation of how the question may help.
 - `reviewedBy`: reviewer name or `null`.
 - `status`: `draft` or `reviewed`.
+- `priority` (optional number): higher numbers rank first when purpose keywords, worries and condition relevance tie; omitted means zero. Reviewed status breaks the next tie, then source order. Visit type filters eligibility before ranking.
+- `requires` (optional string array): all requirements must match procedures or conditions recorded in the Brief. Use `["surgery"]` for surgery-specific questions and `["stoma"]` for stoma care. Purpose notes alone never unlock these questions. General condition names can also be prerequisites.
+
+Every question must have a nonempty `whyAsk`. Check both files for questions asking the same thing before adding an entry. Retain stable IDs for surviving entries; deleted IDs must not be reused.
 
 Condition file names should use the full condition name, for example `[Urothelial Bladder Carcinoma- MIBC].json`. Questions must never tell someone to start, stop, or change a medicine or treatment. Instead, phrase the question so the patient can discuss that choice with their own qualified care team.
